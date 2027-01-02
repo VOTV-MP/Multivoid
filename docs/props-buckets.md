@@ -230,7 +230,7 @@ purchases were its own. Now the machine is one family of prop_act's registry (`c
 
 A coin is a plain `prop_C` with no hand record of the host's, so the host judges the name the hand lane last announced, and only
 a coin of a name it counts for the asker reaches the verb (`coop/items/money_counts`, [base-computer.md](base-computer.md)); one
-that raised the balance leaves the count. `[?]` until the vending drill has run on the rig.
+that raised the balance leaves the count. `[V]` by the vending drill's arms coin, buy, staged and refused.
 
 ## A dropped item
 

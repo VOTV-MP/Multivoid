@@ -295,8 +295,10 @@ holds or a put. The count stands beside the player's stored profile, in the same
 host hands the profile over, from the stored count, or for a file written without one from the money records of the
 stored profile. It ends when the world changes. A host with no guest runs none of it `[?]`.
 
-`[?]` `coop/dev/money_drill` (`money_drill=ways|restart`, `rig: VERDICT money`; `restart` with the rig's rehost; reds
-`money_counts_red=open|nofield|noback|keep_reserved|flat`), and `vending_drill=staged` for a coin the host never saw.
+`[V]` by `coop/dev/money_drill` (`money_drill=ways|restart`, `rig: VERDICT money`; `restart` with the rig's rehost; reds
+`money_counts_red=open|nofield|noback|keep_reserved|flat`), and by `vending_drill=staged` for a coin the host never saw.
+`[?]` A bill a vacuum takes or a kerfur hands over is counted by the same judged take, by reading. The game's
+`addPropToPlayer` puts a thing into the bag past every seam; its one caller gives a snowball.
 
 ### The loose parts
 

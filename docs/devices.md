@@ -441,7 +441,7 @@ machine that owns it and arrives on the stream that already carries it
 body, from a joiner who presses at once, waits for the body rather than being refused, as the
 door-verb, keypad and container lanes wait. The leave-timer face rides the same lane: the host flips
 its own drone's setting, which every peer's copy takes from the drone's state stream, and the console's
-click plays on the presser's machine and on the host. The drone's own menu takes its sack off (action 7): a client's press is sent as the same intent, the host runs its `dropSack`, and no client's drone hangs one. `[?]`
+click plays on the presser's machine and on the host. The drone's own menu takes its sack off (action 7): a client's press is sent as the same intent, the host runs its `dropSack`, and no client's drone hangs one. `[V]` (`guest_acts_drill`)
 
 ### The woodchipper
 
