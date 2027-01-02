@@ -441,7 +441,7 @@ machine that owns it and arrives on the stream that already carries it
 body, from a joiner who presses at once, waits for the body rather than being refused, as the
 door-verb, keypad and container lanes wait. The leave-timer face rides the same lane: the host flips
 its own drone's setting, which every peer's copy takes from the drone's state stream, and the console's
-click plays on the presser's machine and on the host.
+click plays on the presser's machine and on the host. The drone's own menu takes its sack off (action 7): a client's press is sent as the same intent, the host runs its `dropSack`, and no client's drone hangs one. `[?]`
 
 ### The woodchipper
 
@@ -557,7 +557,7 @@ every box's count at its world-ready (`coop/interactables/server_upgrade_sync`).
 | `SpillState`, `SpillIntent` | the host to all; a client to the host | a spill's class, transform, decal turn and dirt; a client's spill from its hand (a wipe is the decal's element ending) |
 | `SpillPour`, `SpillPourIntent` | the host to all; a client to the host | where a bottle poured and who poured it; a pour of a bottle in a client's hand |
 | `DroneState` | the host to all | the drone's transform and flags, among them its leave timer |
-| `DroneFlyIntent` | a client to the host | the face pressed, the keyboard or the leave timer; the host finds the console by the sender's reach |
+| `DroneFlyIntent` | a client to the host | the face pressed, the keyboard or the leave timer, found by the sender's reach to a console; or the drone's sack taken off, judged by its reach to the drone |
 | `WoodchipperState`, `WoodchipperIntent` | the host to all; a client to the host | a chipper's key, its fuel and on/off, and to a joiner every chipper's; a client's pour (the fuel its copy gained) or press (the state it wanted) |
 
 ## Late join
