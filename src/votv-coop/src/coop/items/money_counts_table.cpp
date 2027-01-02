@@ -57,9 +57,10 @@ std::wstring MoneyKeyOf(const ue_wrap::save_record::SaveRecord& record) {
     return ue_wrap::save_record::RecordName(record, name) ? MoneyKey(name) : std::wstring();
 }
 
-void MoneyNamesOf(const ue_wrap::save_record::SaveRecord& record, std::vector<std::wstring>& out) {
+void MoneyNamesOf(const ue_wrap::save_record::SaveRecord& record, std::vector<std::wstring>& out, bool carried) {
     std::wstring key = MoneyKeyOf(record);
     if (!key.empty()) out.push_back(std::move(key));
+    if (!carried) return;
     for (const auto& child : record.nested) MoneyNamesOf(child, out);
 }
 

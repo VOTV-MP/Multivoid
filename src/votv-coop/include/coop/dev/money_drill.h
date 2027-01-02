@@ -9,7 +9,7 @@
 //            i  a real work bill used on the ATM and put away at once: agreed, kept; a second offer pays
 //               (red keep_reserved: refused).
 //            c  a box with a real work bill lies in a shared backpack: slot 1 takes the box out, takes the box into its
-//               hand, takes the bill out of it and uses it on the ATM: paid.
+//               hand, takes the bill out of it and uses it on the ATM: paid (red flat: refused).
 //            k1 a staged world bill the host never heard of, grabbed, so announced: refused, no prop under its key.
 //            k2 a real work bill set down untold and grabbed, so announced: born on the host and off the count (k2born);
 //               taken again: counted again, through the heard end (k2taken); used on the ATM: paid.

@@ -26,8 +26,8 @@ std::wstring MoneyKey(const std::wstring& name);
 // The money item `record` itself is, as MoneyKey answers it; empty for another record. What it carries is not asked.
 std::wstring MoneyKeyOf(const ue_wrap::save_record::SaveRecord& record);
 
-// The names of the money items `record` is and carries, one per item.
-void MoneyNamesOf(const ue_wrap::save_record::SaveRecord& record, std::vector<std::wstring>& out);
+// The names of the money items `record` is and carries, one per item; without `carried`, only what the record is itself.
+void MoneyNamesOf(const ue_wrap::save_record::SaveRecord& record, std::vector<std::wstring>& out, bool carried = true);
 
 // One player's counts. A name is given as MoneyKey answers it.
 class Purse {

@@ -48,7 +48,7 @@ bool g_judging = false;  // a judged destroy is running: its own seam counts it
 void ReadWorldProp(void* actor, std::vector<std::wstring>& names) {
     const std::wstring own = detail::MoneyKey(ue_wrap::prop::GetPropNameString(actor));
     if (!own.empty()) names.push_back(own);
-    if (!ci::IsContainer(actor)) return;
+    if (!ci::IsContainer(actor) || dev::Red("flat")) return;  // [dev] the flat red: the contents are not read
     void* const inventory = ci::InventoryOf(actor);
     std::vector<SR::SaveRecord> held;
     if (!inventory || !coop::props::container_contents_io::ReadRecords(inventory, held)) return;  // nested contents attached
@@ -75,6 +75,8 @@ void OnJudgedDestroy(int slot, N::PropActFamily family, coop::element::ElementId
 // money the prop is and holds goes to that guest's count here, whichever way the destroy named it.
 void OnDestroyHeard(int slot, void* actor) {
     if (g_judging || slot < 1 || slot >= N::kMaxPeers || !actor) return;
+    const N::Session* const s = detail::Bound();
+    if (!s || s->role() != N::Role::Host) return;
     std::vector<std::wstring> names;
     ReadWorldProp(actor, names);
     for (const std::wstring& name : names) {

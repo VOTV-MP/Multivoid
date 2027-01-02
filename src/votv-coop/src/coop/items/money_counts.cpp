@@ -100,7 +100,8 @@ void Add(uint8_t slot, const std::wstring& name, const char* way) {
 
 void AddRecord(uint8_t slot, const ue_wrap::save_record::SaveRecord& record, const char* way) {
     std::vector<std::wstring> names;
-    detail::MoneyNamesOf(record, names);
+    // [dev] the flat red: what lies inside a taken record is not counted.
+    detail::MoneyNamesOf(record, names, !dev::Red("flat"));
     if (names.empty()) return;
     detail::Purse* const purse = PurseOf(slot);
     if (!purse) return;

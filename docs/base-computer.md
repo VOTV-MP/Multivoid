@@ -296,7 +296,7 @@ host hands the profile over, from the stored count, or for a file written withou
 stored profile. It ends when the world changes. A host with no guest runs none of it `[?]`.
 
 `[?]` `coop/dev/money_drill` (`money_drill=ways|restart`, `rig: VERDICT money`; `restart` with the rig's rehost; reds
-`money_counts_red=open|nofield|noback|keep_reserved`), and `vending_drill=staged` for a coin the host never saw.
+`money_counts_red=open|nofield|noback|keep_reserved|flat`), and `vending_drill=staged` for a coin the host never saw.
 
 ### The loose parts
 
