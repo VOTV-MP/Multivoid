@@ -98,8 +98,10 @@ texts! {
          полугода. В итоге это мод, который люди делают для людей. Если вам не нравится, это \
          нормально, найдите что-нибудь другое.";
     // Said to whoever asks only whether it is vibecoded.
-    VIBECODED: "Kinda yes, depends on the definition of vibecoding.",
-               "Типа да, смотря что называть вайбкодингом.";
+    VIBECODED: "Kinda yes, depends on the definition of vibecoding. But I think what we are doing \
+                is called agentic coding, not vibe coding.",
+               "Типа да, смотря что называть вайбкодингом. Но я думаю, то, чем мы занимаемся, \
+                называется agentic coding, а не вайбкодинг.";
     DONE: "Done.", "Готово.";
     ALREADY: "Somebody already answered that one.", "На это уже ответили.";
     NOT_HERE: "Not here.", "Здесь не нужно.";
