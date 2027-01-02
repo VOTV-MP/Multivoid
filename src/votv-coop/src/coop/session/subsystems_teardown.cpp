@@ -93,6 +93,7 @@
 #include "coop/props/prop_food_sync.h"
 #include "coop/player/hand_record_sync.h"  // a held item's own record on its hand mirrors
 #include "coop/items/item_contents.h"  // the host's count of the items a player owns
+#include "coop/items/money_counts.h"   // and of the money items it holds
 #include "coop/world/cover_sync.h"  // the desk's back plates and the stations' doors are the host's
 #include "coop/world/plant_gate.h"  // the plant bodies a client refuses: its counts end with the session
 #include "coop/props/mic_repeater_gate.h"  // the repeater toy's gate: its counts end with the session
@@ -288,6 +289,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::ping::OnPeerLeft(slot);                                  // and its mark
     coop::hand_record_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // the leaver's hand record goes
     coop::item_contents::OnPeerLeft(static_cast<uint8_t>(slot));  // its held pour is dropped; its counts stay for a rejoin
+    coop::money_counts::OnPeerLeft(static_cast<uint8_t>(slot));  // its reserved money unit is given back; its count stays
     coop::fireext_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // the leaver's spray ends and its intent tallies are printed
     coop::kerfus_lanes::OnPeerLeft(static_cast<uint8_t>(slot));  // and the Kerfuses it turned on follow the host again (its verbs' queue goes with its slot)
     coop::dish_calib_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // and its precision-intent budget
@@ -397,6 +399,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::vent_crawler_sync::OnDisconnect();
     coop::hand_record_sync::OnDisconnect();  // the hands' records and half-assemblies
     coop::item_contents::OnDisconnect();  // the held pours are dropped; the counts stay with the world
+    coop::money_counts::OnDisconnect();  // the reserved money units are given back; the counts stay with the world
     coop::cover_sync::OnDisconnect();  // the covers sent, the asks and states queued
     coop::sound_relay::OnDisconnect();
     coop::desk_short_sync::OnDisconnect();

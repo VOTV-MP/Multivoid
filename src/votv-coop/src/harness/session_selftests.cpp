@@ -32,6 +32,7 @@
 #include "coop/element/portable_identity.h"
 #include "coop/element/quiescence_drain.h"
 #include "coop/items/inventory_wire.h"
+#include "coop/items/money_counts.h"
 #include "coop/items/player_profile_stream.h"
 #include "coop/moderation/ban_list.h"
 #include "coop/moderation/host_notice_core.h"
@@ -266,6 +267,8 @@ void RunAll() {
     // a file an older build wrote.
     coop::inventory_wire::RunSelftest();
     coop::player_profile_stream::RunSelftest();
+    // And the money count's table: its floor, its cap of names and a reserved unit's exits are met by no honest run.
+    coop::money_counts::RunSelftest();
     // And the skin file: a rule of its check read wrong passes a stranger's bytes to the engine, and a writer one byte off
     // gives the engine a package it cannot load; no honest run sends either.
     coop::skin_file::RunSelftest();

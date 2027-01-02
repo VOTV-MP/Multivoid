@@ -400,6 +400,8 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_skin_rig.inc"
 // The ATM drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_atm.inc"
+// The money count's red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_money_counts.inc"
 // The awards drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_award.inc"
 // The drill of a run the game ends by closing itself, and its reds: their own file, one concept.

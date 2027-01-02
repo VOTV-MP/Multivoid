@@ -1,0 +1,191 @@
+// coop/items/money_counts.cpp -- see coop/items/money_counts.h. The table itself is money_counts_table.{h,cpp}.
+
+#include "coop/items/money_counts.h"
+
+#include "money_counts_table.h"
+
+#include "coop/cheats/cheat_rights.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/net/protocol.h"
+#include "coop/net/session.h"
+#include "coop/player/player_profile_store.h"
+#include "coop/player/roster_ledger.h"
+
+#include "ue_wrap/actors/save_record.h"
+#include "ue_wrap/core/hot_path_guard.h"
+#include "ue_wrap/core/log.h"
+
+#include <string>
+#include <vector>
+
+namespace coop::money_counts {
+namespace {
+
+namespace N  = coop::net;
+namespace PS = coop::player_profile_store;
+
+N::Session* g_session = nullptr;
+detail::Book g_book;
+bool g_registered = false;
+
+bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
+
+// The seat's purse, made when first asked; null off the host, for the host's own seat and for a seat with no GUID.
+detail::Purse* PurseOf(uint8_t slot) {
+    UE_ASSERT_GAME_THREAD("money_counts::PurseOf");
+    if (!IsHost() || slot < 1 || slot >= N::kMaxPeers) return nullptr;
+    const std::string& guid = coop::roster_ledger::Get(slot).guid;
+    return guid.empty() ? nullptr : &g_book.Of(guid);
+}
+
+// Whether the host's rule lets this player make things itself, so a way that rule opens is not refused.
+bool CheatsOpen(uint8_t slot) {
+    return coop::cheats::rights::SenderMayUseMenu(*g_session, slot) || coop::cheats::rights::SenderMayCheat(*g_session, slot);
+}
+
+void NoteChange(detail::Purse& purse, uint8_t slot, char sign, const std::wstring& name, const char* way) {
+    std::string line(1, sign);
+    for (const wchar_t c : name) line += static_cast<char>(c);  // MoneyKey: ASCII
+    purse.Note(line + " (" + way + ")");
+    UE_LOGI("money_counts: slot %u %c'%ls' (%s), the host counts %u", static_cast<unsigned>(slot), sign, name.c_str(), way,
+            static_cast<unsigned>(purse.Count(name)));
+}
+
+// The one line of a refusal by the count: what, how many, which way, and what came and went before it.
+void SayRefusal(detail::Purse& purse, uint8_t slot, const std::wstring& name, const char* way) {
+    UE_LOGW("money_counts: REFUSED slot %u '%ls' for %s: the host counts %u, %u of them reserved; last: %s",
+            static_cast<unsigned>(slot), name.c_str(), way, static_cast<unsigned>(purse.Count(name)),
+            static_cast<unsigned>(purse.Count(name) - purse.Free(name)), purse.Lines().c_str());
+}
+
+void AddName(detail::Purse& purse, uint8_t slot, const std::wstring& name, const char* way) {
+    if (!purse.Add(name)) {
+        UE_LOGW("money_counts: slot %u's '%ls' (%s) is not counted: its count holds %zu names already",
+                static_cast<unsigned>(slot), name.c_str(), way, detail::kMaxNames);
+        return;
+    }
+    NoteChange(purse, slot, '+', name, way);
+}
+
+void OnWorldChanged(uint32_t) {
+    g_book.Clear();  // a reserved unit goes with its table: it is never given back into another world
+}
+
+}  // namespace
+
+bool IsMoneyName(const std::wstring& name) { return !detail::MoneyKey(name).empty(); }
+
+void Add(uint8_t slot, const std::wstring& name, const char* way) {
+    const std::wstring key = detail::MoneyKey(name);
+    if (key.empty()) return;
+    if (detail::Purse* const purse = PurseOf(slot)) AddName(*purse, slot, key, way);
+}
+
+void AddRecord(uint8_t slot, const ue_wrap::save_record::SaveRecord& record, const char* way) {
+    std::vector<std::wstring> names;
+    detail::MoneyNamesOf(record, names);
+    if (names.empty()) return;
+    detail::Purse* const purse = PurseOf(slot);
+    if (!purse) return;
+    for (const std::wstring& name : names) AddName(*purse, slot, name, way);
+}
+
+bool Refuses(uint8_t slot, const std::wstring& name, const char* way) {
+    const std::wstring key = detail::MoneyKey(name);
+    if (key.empty()) return false;
+    detail::Purse* const purse = PurseOf(slot);
+    if (!purse || purse->Free(key) || dev::Red("open") || CheatsOpen(slot)) return false;
+    SayRefusal(*purse, slot, key, way);
+    return true;
+}
+
+bool Holds(uint8_t slot, const std::wstring& name, const char* way) {
+    const std::wstring key = detail::MoneyKey(name);
+    if (key.empty()) return true;
+    detail::Purse* const purse = PurseOf(slot);
+    if (!purse || purse->Free(key) || dev::Red("open")) return true;
+    SayRefusal(*purse, slot, key, way);
+    return false;
+}
+
+void Spend(uint8_t slot, const std::wstring& name, const char* way) {
+    const std::wstring key = detail::MoneyKey(name);
+    if (key.empty()) return;
+    detail::Purse* const purse = PurseOf(slot);
+    if (purse && purse->Spend(key)) NoteChange(*purse, slot, '-', key, way);
+}
+
+bool TrySpend(uint8_t slot, const std::wstring& name, const char* way) {
+    const std::wstring key = detail::MoneyKey(name);
+    if (key.empty()) return true;
+    detail::Purse* const purse = PurseOf(slot);
+    if (!purse) return true;
+    if (purse->Spend(key)) {
+        NoteChange(*purse, slot, '-', key, way);
+        return true;
+    }
+    if (dev::Red("open") || CheatsOpen(slot)) return true;
+    SayRefusal(*purse, slot, key, way);
+    return false;
+}
+
+bool Reserve(uint8_t slot, const std::wstring& name, const char* way) {
+    const std::wstring key = detail::MoneyKey(name);
+    if (key.empty()) return true;
+    detail::Purse* const purse = PurseOf(slot);
+    if (!purse) return true;
+    if (purse->Reserve(key, slot, dev::Red("open"))) {
+        UE_LOGI("money_counts: slot %u's '%ls' is reserved (%s)", static_cast<unsigned>(slot), key.c_str(), way);
+        return true;
+    }
+    SayRefusal(*purse, slot, key, way);
+    return false;
+}
+
+void PayReserved(uint8_t slot, const char* why) {
+    detail::Purse* const purse = PurseOf(slot);
+    if (!purse) return;
+    const std::wstring name = purse->Reserved();
+    if (purse->PayReserved()) NoteChange(*purse, slot, '-', name, why);
+}
+
+void ReturnReserved(uint8_t slot, const char* why) {
+    if (dev::Red("keep_reserved")) return;
+    detail::Purse* const purse = PurseOf(slot);
+    if (!purse) return;
+    const std::wstring name = purse->Reserved();
+    if (purse->ReturnReserved())
+        UE_LOGI("money_counts: slot %u's reserved '%ls' is the player's again (%s)", static_cast<unsigned>(slot), name.c_str(), why);
+}
+
+void Install(N::Session* session) {
+    g_session = session;
+    if (g_registered) return;
+    g_registered = true;
+    PS::SubscribeWorldChanged(&OnWorldChanged);
+}
+
+void OnPeerLeft(uint8_t slot) {
+    if (dev::Red("keep_reserved")) return;
+    if (const size_t n = g_book.ReturnSlot(slot))
+        UE_LOGI("money_counts: slot %u left -- %zu reserved unit(s) given back", static_cast<unsigned>(slot), n);
+}
+
+void OnDisconnect() {
+    // The counts stay: the stored profile outlives the session, and a rejoin finds them (they end with the world).
+    if (!dev::Red("keep_reserved"))
+        if (const size_t n = g_book.ReturnAll()) UE_LOGI("money_counts: the session ended -- %zu reserved unit(s) given back", n);
+    g_session = nullptr;
+}
+
+namespace dev {
+
+bool Red(const char* token) {
+    static const std::string red = coop::config::ResolveEnum(::coop::config_registry::rows::money_counts_red);
+    return red == token;
+}
+
+}  // namespace dev
+
+}  // namespace coop::money_counts

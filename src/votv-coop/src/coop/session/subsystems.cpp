@@ -123,6 +123,7 @@
 #include "coop/props/prop_food_sync.h"
 #include "coop/player/hand_record_sync.h"  // a held item's own record on its hand mirrors
 #include "coop/items/item_contents.h"  // the host's count of the items a player owns
+#include "coop/items/money_counts.h"   // and of the money items it holds
 #include "coop/world/cover_sync.h"  // the desk's back plates and the stations' doors are the host's
 #include "coop/props/fireext_sync.h"  // a fire extinguisher's foam shown on every peer, and a client's damage asked of the host
 #include "coop/props/miner_sync.h"            // a GPU mining rig: its counts and points are the host's
@@ -446,6 +447,7 @@ void Install(coop::net::Session& session) {
     coop::props::prop_food_sync::Install(&session);  // a world food's one author, the host
     coop::hand_record_sync::Install(&session);  // a held item's record: its owner sends it, each mirror takes it
     coop::item_contents::Install(&session);  // what a player's items hold is the host's count, by the item's key
+    coop::money_counts::Install(&session);  // how many money items a player holds is the host's count, by name
     coop::cover_sync::Install(&session);  // the desk's plates and the stations' doors: a client's changes are asked of the host
     coop::fireext_sync::Install(&session);  // an extinguisher: a spray is told the host, a client's damage asks it, every peer shows the foam
     coop::miner_sync::Install(&session);  // a mining rig: a client refuses its tick, its uses and claims are asked of the host
