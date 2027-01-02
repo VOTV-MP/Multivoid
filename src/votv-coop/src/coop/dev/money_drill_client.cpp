@@ -4,10 +4,14 @@
 #include "money_drill_detail.h"
 
 #include "atm_drill_acts.h"                   // the ATM, the held item's use, the pickup (co-located private header)
+#include "coffee_drill_detail.h"              // SpawnProp
 #include "container_intent_drill_throw.h"     // Aimer: the camera on a basket's opening
+#include "container_intent_drill_throw_into.h"  // ReadTriggerBox
 #include "container_route_drill_detail.h"     // UseWithRun: a held item put into a container
 #include "drive_drill_verbs.h"                // Throw
 
+#include "coop/dev/container_fixture.h"
+#include "coop/dev/director/aimed_grab.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/drill_hand.h"
@@ -17,19 +21,27 @@
 #include "coop/net/net_clock.h"
 #include "coop/player/hand_item.h"
 #include "coop/props/container_act_request.h"
+#include "coop/props/container_arming.h"
+#include "coop/props/container_contents_io.h"
 #include "coop/props/prop_drop_intent.h"
+#include "coop/props/prop_echo_suppress.h"
 #include "coop/session/net_pump.h"
 
+#include "ue_wrap/actors/container_inventory.h"
+#include "ue_wrap/actors/container_view.h"
+#include "ue_wrap/actors/inventory.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_pawn.h"  // DestroyActor
 #include "ue_wrap/engine/engine_player_verbs.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -39,9 +51,14 @@ namespace {
 namespace AA  = coop::dev::atm_drill_acts;
 namespace AI  = coop::atm_intent;
 namespace CAR = coop::props::container_act_request;
+namespace CF  = coop::dev::container_fixture;
 namespace CID = coop::dev::container_intent_drill::detail;
+namespace cio = coop::props::container_contents_io;
+namespace CV  = ue_wrap::container_view;
+namespace SR  = ue_wrap::save_record;
 namespace DC  = coop::dev::drill_chat;
 namespace DP  = coop::dev::drill_packs;
+namespace DR  = coop::director;
 namespace DV  = coop::dev::drive_drill_verbs;
 namespace E   = ue_wrap::engine;
 namespace HB  = coop::hand_item;
@@ -54,8 +71,8 @@ constexpr int kWalkDeadlineS = 120;
 constexpr float kDroppedReachCm = 400.f;  // a dropped bill is looked for this near the player
 
 enum class Op : uint8_t { Walk, Ask, Take, Go, Stage, Use, UseAndStow, Kept, PutAway, DropWorld, DropTakeBack, PutBox, Throw, Equip,
-                          Ok, Save };
-enum class Item : uint8_t { None, Small, Work, Big, Box, Basket };
+                          Ok, Save, TakeBox, HoldBox, UnpackBill, HoldBill, SetDown, Announce, Retake, StageInBox };
+enum class Item : uint8_t { None, Small, Work, Big, Box, Basket, Nest };  // Nest: a box with a work bill, in a shared backpack
 struct Step {
     Op op;
     const char* leg;
@@ -73,6 +90,17 @@ constexpr Step kWays[] = {
     {Op::Use, "h", Item::None}, {Op::Ok, "h", Item::None},
     {Op::Ask, "i", Item::Work}, {Op::Take, "i", Item::Work}, {Op::Go, "i", Item::None}, {Op::UseAndStow, "i", Item::None},
     {Op::Kept, "i", Item::None}, {Op::Stage, "i", Item::Work}, {Op::Use, "i", Item::None}, {Op::Ok, "i", Item::None},
+    {Op::Ask, "c", Item::Nest}, {Op::TakeBox, "c", Item::None}, {Op::HoldBox, "c", Item::None}, {Op::UnpackBill, "c", Item::Work},
+    {Op::PutAway, "c", Item::None}, {Op::HoldBill, "c", Item::Work}, {Op::Go, "c", Item::None}, {Op::Use, "c", Item::None},
+    {Op::Ok, "c", Item::None},
+    {Op::Stage, "k1", Item::Big}, {Op::SetDown, "k1", Item::Big}, {Op::Go, "k1", Item::None}, {Op::Announce, "k1", Item::None},
+    {Op::Ok, "k1", Item::None},
+    {Op::Ask, "k2born", Item::Work}, {Op::Take, "k2born", Item::Work}, {Op::SetDown, "k2born", Item::Work},
+    {Op::Go, "k2born", Item::None}, {Op::Announce, "k2born", Item::None}, {Op::Ok, "k2born", Item::None},
+    {Op::Go, "k2taken", Item::None}, {Op::Retake, "k2taken", Item::Work}, {Op::Ok, "k2taken", Item::None},
+    {Op::Go, "k2", Item::None}, {Op::Use, "k2", Item::None}, {Op::Ok, "k2", Item::None},
+    {Op::HoldBox, "e", Item::None}, {Op::StageInBox, "e", Item::Big}, {Op::Go, "e", Item::None}, {Op::DropWorld, "e", Item::None},
+    {Op::Ok, "e", Item::None},
     {Op::Ask, "box", Item::Box}, {Op::Ask, "p", Item::Work}, {Op::Take, "p", Item::Work}, {Op::Go, "p", Item::None},
     {Op::PutBox, "p", Item::Box}, {Op::Ok, "p", Item::None},
     {Op::Go, "s", Item::None}, {Op::Stage, "s", Item::Big}, {Op::PutBox, "s", Item::Box}, {Op::Ok, "s", Item::None},
@@ -103,8 +131,12 @@ bool g_over = false;  // the host ended the run, or the script is through
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 ue_wrap::CachedObjRef g_atm;
 std::vector<std::wstring> g_names;  // the screen's bills, cheapest first
-uint32_t g_billEid = 0, g_boxEid = 0, g_basketEid = 0;
-uint32_t g_intents0 = 0, g_kept0 = 0;
+uint32_t g_billEid = 0, g_boxEid = 0, g_basketEid = 0, g_outerEid = 0;
+uint32_t g_intents0 = 0, g_kept0 = 0, g_takes0 = 0;
+std::set<std::wstring> g_billKeys0;  // the pocket's bills of the name before the box is unpacked
+std::wstring g_billKey;              // the one the box gave
+ue_wrap::CachedObjRef g_setDown;     // the world bill only this copy holds
+std::unique_ptr<DR::AimedGrab> g_grab;
 CID::Aimer g_aimer;
 
 void Fail(const std::string& why) { End(RV::Outcome::Invalid, why); }
@@ -115,6 +147,7 @@ std::wstring NameOf(Item item) {
 }
 std::string Narrow(const std::wstring& w) { return std::string(w.begin(), w.end()); }
 std::string WhatOf(Item item) {
+    if (item == Item::Nest) return "nest " + Narrow(NameOf(Item::Work));
     return item == Item::Box ? "box" : item == Item::Basket ? "basket" : Narrow(NameOf(item));
 }
 bool Seen(const std::string& words) { return DC::SeenHas(std::string(kH) + words); }
@@ -153,6 +186,81 @@ void* Dropped(void* me, const std::wstring& name) {
     return f.best;
 }
 
+// Every live prop_C of `name` in this copy's world, one born earlier in this same call among them.
+std::set<void*> Named(const std::wstring& name) {
+    struct Find {
+        const std::wstring* name;
+        std::set<void*> all;
+    } f{&name, {}};
+    ue_wrap::object_index::DrainAll();
+    if (void* const cls = ue_wrap::object_index::ClassByName(L"prop_C"))
+        ue_wrap::object_index::ForEachInstanceOfKind(cls, [](void* ctx, void* obj, int32_t) {
+            auto* const q = static_cast<Find*>(ctx);
+            if (!R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
+            if (_wcsicmp(ue_wrap::prop::GetPropNameString(obj).c_str(), q->name->c_str()) == 0) q->all.insert(obj);
+        }, &f);
+    return f.all;
+}
+
+// The held bill dropped by the game's own drop, its new world actor marked as this copy's own in the same call, so the drop
+// is never told: a world bill the host has not heard of. Null when no new bill came of the drop.
+void* DropUntold(void* me, const std::wstring& name) {
+    const std::set<void*> before = Named(name);
+    if (!E::InvokeMainPlayerSimulateDrop(me, false, false, true)) return nullptr;
+    for (void* const bill : Named(name)) {
+        if (before.count(bill)) continue;
+        coop::prop_echo_suppress::MarkMirrorSpawn(bill);
+        return bill;
+    }
+    return nullptr;
+}
+
+// The place of the first record of `container` with class `cls` or, with no `cls`, named `name`; -1 for none.
+int32_t RecordAt(void* container, const wchar_t* cls, const std::wstring& name) {
+    void* const inv = container ? ue_wrap::container_inventory::InventoryOf(container) : nullptr;
+    std::vector<SR::SaveRecord> recs;
+    if (!inv || !cio::ReadRecords(inv, recs)) return -1;
+    for (size_t i = 0; i < recs.size(); ++i) {
+        std::wstring own;
+        if (cls ? recs[i].className == cls : SR::RecordName(recs[i], own) && _wcsicmp(own.c_str(), name.c_str()) == 0)
+            return static_cast<int32_t>(i);
+    }
+    return -1;
+}
+
+// The keys of the pocket's records of class `cls`, named `name` when one is given.
+std::set<std::wstring> PocketKeys(const wchar_t* cls, const std::wstring& name) {
+    std::set<std::wstring> keys;
+    ue_wrap::inventory::LivePersonalStore store;
+    if (!ue_wrap::inventory::ReadLivePersonalStore(store)) return keys;
+    for (const SR::SaveRecord& r : store.records) {
+        std::wstring own;
+        if (r.className == cls && (name.empty() || (SR::RecordName(r, own) && _wcsicmp(own.c_str(), name.c_str()) == 0)))
+            keys.insert(r.key);
+    }
+    return keys;
+}
+
+// The pocket's record of `key` into the hand by the player's own verbs, in one tick: the inventory's take-out, which makes
+// the actor at the player, and the pickup of that actor.
+bool HoldFromPocket(void* me, const wchar_t* cls, const std::wstring& key) {
+    void* const out = DV::TakeOut(cls, key);
+    return out && AA::TakeByHand(me, out);
+}
+
+bool HandIsBox() {
+    void* const hand = HB::LocalHandActor();
+    return hand && R::ClassNameOf(hand) == DP::kBoxClass;
+}
+
+// The slot of record `index` on the open screen pressed, as a click does. False while the screen has no such slot yet.
+bool PressRecord(int32_t index) {
+    void* const slot = CV::SlotById(CV::InventoryScreen(), index);
+    if (!slot) return false;
+    if (!CV::PressSlot(slot)) Fail("the slot's press did not run");
+    return true;
+}
+
 // One tick of the current step: its act once, then its event. True when it is done.
 bool Run(coop::net::Session&, void* me, const Step& st) {
     const std::string leg = st.leg;
@@ -189,7 +297,10 @@ bool Run(coop::net::Session&, void* me, const Step& st) {
         std::string rest;
         if (!DC::SeenRestOf(std::string(kH) + "made " + leg + " ", &rest)) return false;
         const uint32_t eid = static_cast<uint32_t>(std::strtoul(rest.c_str(), nullptr, 10));
-        (st.item == Item::Box ? g_boxEid : st.item == Item::Basket ? g_basketEid : g_billEid) = eid;
+        (st.item == Item::Box      ? g_boxEid
+         : st.item == Item::Basket ? g_basketEid
+         : st.item == Item::Nest   ? g_outerEid
+                                   : g_billEid) = eid;
         return true;
     }
     case Op::Take: {
@@ -271,7 +382,11 @@ bool Run(coop::net::Session&, void* me, const Step& st) {
         void* const basket = Actor(g_basketEid);
         if (!basket) return false;
         if (g_phase == 0) {
-            g_aimer.Begin(1);
+            if (!coop::props::container_arming::IsArmed(basket)) return false;  // the host's flag turns this copy's box on
+            // Down at the box the basket takes things by: a throw across its opening flies over it.
+            CID::into::TriggerBox box;
+            if (!CID::into::ReadTriggerBox(basket, box)) return Fail("the basket's overlap box does not read"), false;
+            g_aimer.BeginAt(1, box.loc);
             g_phase = 1;
             return false;
         }
@@ -295,6 +410,118 @@ bool Run(coop::net::Session&, void* me, const Step& st) {
             return false;
         }
         return CAR::dev::PendingId() == 0 && !Actor(g_boxEid);  // the host's grant ends the pack's prop
+    case Op::TakeBox: {  // the box out of the shared backpack: the take asked of the host, and committed
+        void* const outer = Actor(g_outerEid);
+        if (g_phase == 0) {
+            if (!outer || RecordAt(outer, DP::kBoxClass, {}) < 0) return false;
+            if (!CV::Open(outer)) return Fail("the shared backpack's screen did not open"), false;
+            g_phase = 1;
+            return false;
+        }
+        if (g_phase == 1) {
+            if (CV::Viewed() != outer) return false;
+            g_takes0 = CAR::dev::LastTake().count;
+            if (!PressRecord(RecordAt(outer, DP::kBoxClass, {}))) return false;
+            if (CAR::dev::PendingId() == 0) return Fail("the press on the box asked the host nothing"), false;
+            g_phase = 2;
+            return false;
+        }
+        if (CAR::dev::PendingId() != 0) return false;
+        const CAR::dev::Take t = CAR::dev::LastTake();
+        if (t.count == g_takes0 || !t.committed) return Fail("the take of the box was not committed"), false;
+        CV::Close();
+        return true;
+    }
+    case Op::HoldBox:
+        if (g_phase == 0) {
+            if (!HandEmpty()) return false;  // the host's answer to the last bill takes it out of the hand
+            const std::set<std::wstring> keys = PocketKeys(DP::kBoxClass, {});
+            if (keys.size() != 1) return Fail("the pocket does not hold one box"), false;
+            if (!HoldFromPocket(me, DP::kBoxClass, *keys.begin())) return Fail("the box could not be taken into the hand"), false;
+            g_phase = 1;
+            return false;
+        }
+        return HandIsBox();
+    case Op::UnpackBill: {  // the held box opened as the hand's use opens it, its bill taken: this copy's own act
+        void* const box = HB::LocalHandActor();
+        if (!box) return Fail("the box is not in the hand"), false;
+        if (g_phase == 0) {
+            g_billKeys0 = PocketKeys(L"prop_C", NameOf(st.item));
+            if (!CV::Open(box)) return Fail("the held box's screen did not open"), false;
+            g_phase = 1;
+            return false;
+        }
+        if (g_phase == 1) {
+            if (CV::Viewed() != box) return false;
+            const int32_t at = RecordAt(box, nullptr, NameOf(st.item));
+            if (at < 0) return Fail("the box taken holds no bill"), false;
+            if (!PressRecord(at)) return false;
+            g_phase = 2;
+            return false;
+        }
+        g_billKey.clear();
+        for (const std::wstring& key : PocketKeys(L"prop_C", NameOf(st.item)))
+            if (!g_billKeys0.count(key)) g_billKey = key;
+        if (g_billKey.empty()) return false;
+        CV::Close();
+        return true;
+    }
+    case Op::HoldBill:
+        if (g_phase == 0) {
+            if (!HoldFromPocket(me, L"prop_C", g_billKey)) return Fail("the box's bill could not be taken into the hand"), false;
+            g_phase = 1;
+            return false;
+        }
+        return AA::HandHolds(me, NameOf(st.item));
+    case Op::SetDown: {
+        void* const bill = DropUntold(me, NameOf(st.item));
+        if (!bill || !HandEmpty()) return Fail("the held bill was not set down as a world bill"), false;
+        if (DP::EidOf(bill)) return Fail("the set-down bill is already shared"), false;
+        g_setDown.Set(bill);
+        return true;
+    }
+    case Op::Announce: {  // grabbed as the use key takes it: the new-held edge announces a bill the host has not heard of
+        void* const bill = g_setDown.Get();
+        if (!bill) return Fail("the set-down bill is gone"), false;
+        if (g_phase == 0) {
+            g_grab = std::make_unique<DR::AimedGrab>(me, bill);
+            g_phase = 1;
+            return false;
+        }
+        if (g_phase == 1) {
+            const DR::GrabState grab = g_grab->Tick();
+            if (grab == DR::GrabState::Working) return false;
+            if (grab == DR::GrabState::Failed) return Fail(std::string("the grab of the set-down bill: ") + g_grab->Why()), false;
+            g_phase = 2;
+            return false;
+        }
+        if (!DP::EidOf(bill)) return false;  // announced: it has an element of this copy's
+        Say(kC, "key " + leg + " " + Narrow(ue_wrap::prop::GetInteractableKeyString(bill)));
+        if (!DR::CallOnPlayer(me, L"dropGrabObject")) return Fail("the grab was not let go"), false;
+        return true;
+    }
+    case Op::Retake:  // the announced bill taken again by the hand's pickup: its end is all the host hears
+        if (g_phase == 0) {
+            void* const bill = g_setDown.Get();
+            if (!bill || !AA::TakeByHand(me, bill)) return Fail("the announced bill could not be taken again"), false;
+            g_phase = 1;
+            return false;
+        }
+        return AA::HandHolds(me, NameOf(st.item));
+    case Op::StageInBox: {  // a bill the host never saw, put into the held box by the game's own put-in
+        void* const box = HB::LocalHandActor();
+        ue_wrap::FVector at{};
+        if (!box || !E::TryGetActorLocation(me, at)) return Fail("the box is not in the hand"), false;
+        void* const bill =
+            coop::dev::coffee_drill::detail::SpawnProp(L"prop_C", {at.X, at.Y, at.Z + 100.f}, NameOf(st.item).c_str());
+        const bool put = bill && CF::AddObject(box, bill);
+        if (bill) {
+            coop::prop_echo_suppress::MarkIncomingDestroy(bill);
+            E::DestroyActor(bill);
+        }
+        if (!put || RecordAt(box, nullptr, NameOf(st.item)) < 0) return Fail("the held box did not take a staged bill"), false;
+        return true;
+    }
     case Op::Ok:
         if (!Seen("ok " + leg)) return false;
         RD::LowerRun();
@@ -351,7 +578,11 @@ void ClientReset() {
     g_walk.reset();
     g_atm.Set(nullptr);
     g_names.clear();
-    g_billEid = g_boxEid = g_basketEid = 0;
+    g_billEid = g_boxEid = g_basketEid = g_outerEid = 0;
+    g_billKeys0.clear();
+    g_billKey.clear();
+    g_setDown.Set(nullptr);
+    g_grab.reset();
     RD::LowerRun();
 }
 

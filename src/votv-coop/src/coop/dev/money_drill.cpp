@@ -7,6 +7,7 @@
 
 #include "atm_drill_acts.h"                             // the ATM and the places by it (co-located private header)
 #include "coffee_drill_detail.h"                        // SpawnProp
+#include "container_intent_drill_throw_into.h"          // CallDingus
 #include "container_intent_drill_throw_into_spawn.h"    // SpawnBasket
 
 #include "coop/cheats/cheat_rights.h"
@@ -27,15 +28,22 @@
 #include "coop/player/profile_world_saves.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster.h"
+#include "coop/props/container_arming.h"
+#include "coop/props/container_birth.h"
+#include "coop/props/container_contents_io.h"
+#include "coop/props/container_contents_sync.h"
 #include "coop/props/prop_drop_intent.h"
+#include "coop/props/prop_key_index.h"
 #include "coop/session/player_handshake.h"
 
+#include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_pawn.h"  // DestroyActor: what the host filed into a container leaves its world
 #include "ue_wrap/world/economy.h"
 #include "ue_wrap/world/world_singleton.h"
 
@@ -51,6 +59,9 @@ namespace {
 
 namespace AA = coop::dev::atm_drill_acts;
 namespace AI = coop::atm_intent;
+namespace CB = coop::props::container_birth;
+namespace CA = coop::props::container_arming;
+namespace CC = coop::props::container_contents_sync;
 namespace CF = coop::dev::container_fixture;
 namespace DC = coop::dev::drill_chat;
 namespace DP = coop::dev::drill_packs;
@@ -73,6 +84,8 @@ struct Base {
     int32_t points = 0;
     uint32_t refusals = 0, takesBack = 0, births = 0;
     size_t held = 0;  // records in the leg's container
+    uint32_t work = 0;  // slot 1's count of work bills
+    uint32_t gone = 0, expired = 0;  // the host's waits for a thrown container's contents that ended without them
 };
 Base g_base;
 std::string g_leg;       // the leg being judged
@@ -81,6 +94,11 @@ std::string g_asked;     // the last ask handled
 std::string g_making;    // the ask whose actor waits for its element id
 std::string g_makingLeg;
 ue_wrap::CachedObjRef g_made, g_pack, g_basket;
+bool g_dinged = false;  // the basket was told to turn its box on
+ue_wrap::CachedObjRef g_born;   // the box slot 1 last dropped into the host's world
+ue_wrap::CachedObjRef g_inner;  // the box the host fills before it goes into a backpack
+std::wstring g_nestName;        // the bill that box gets
+int g_nest = 0;                 // 0 none, 1 the box waits for its slot, 2 the backpack for its own, 3 the backpack to be told
 uint32_t g_births = 0;   // drops of slot 1 the host accepted
 uint64_t g_stepAt = 0;
 uint64_t g_saveAt = 0;
@@ -88,8 +106,18 @@ int g_save = 0;          // 0 not asked, 1 waits for the profile, 2 waits for th
 uint32_t g_written0 = 0;
 bool g_readied = false;
 
-void OnBirth(uint8_t slot, coop::prop_drop_intent::BirthSource, const std::wstring&, const std::wstring&, void*) {
-    if (slot == kGuest) ++g_births;
+void OnBirth(uint8_t slot, coop::prop_drop_intent::BirthSource, const std::wstring&, const std::wstring& cls, void* actor) {
+    if (slot != kGuest) return;
+    ++g_births;
+    if (cls == DP::kBoxClass) g_born.Set(actor);
+}
+
+bool HoldsMoney(const std::vector<SR::SaveRecord>& records) {
+    for (const SR::SaveRecord& r : records) {
+        std::wstring own;
+        if (SR::RecordName(r, own) && MC::IsMoneyName(own)) return true;
+    }
+    return false;
 }
 
 bool Late(uint64_t since) { return N::NowMs() - since > kStepBoundMs; }
@@ -109,13 +137,24 @@ void* Atm() {
     return body && E::TryGetActorLocation(body, at) ? AA::NearestAtm(at) : nullptr;
 }
 
-// What slot 1 asks for: `what` is a box, a basket or a bill's name.
+// What slot 1 asks for: `what` is a box, a basket, "nest <bill name>" (a backpack that holds a box with that bill) or a
+// bill's name.
 void Make(const std::string& leg, const std::string& what) {
     void* const atm = Atm();
     if (!atm) return End(RV::Outcome::Invalid, "no ATM by slot 1");
     ue_wrap::FVector atAtm{};
     E::TryGetActorLocation(atm, atAtm);
     void* made = nullptr;
+    if (what.rfind("nest ", 0) == 0) {
+        if (CF::Spawn(DP::kBoxPath, AA::SpotBy(atm, 60.f, -kBoxSideCm, 90.f), made) != CF::Spawned::Ok)
+            return End(RV::Outcome::Invalid, "the host could not stand the box of '" + what + "'");
+        g_inner.Set(made);
+        g_nestName = Wide(what.substr(5));
+        g_nest = 1;
+        g_makingLeg = leg;
+        g_stepAt = N::NowMs();
+        return;
+    }
     if (what == "box") {
         if (CF::Spawn(DP::kPackPath, AA::SpotBy(atm, 0.f, kBoxSideCm, 30.f), made) != CF::Spawned::Ok) made = nullptr;
         g_pack.Set(made);
@@ -132,7 +171,52 @@ void Make(const std::string& leg, const std::string& what) {
     g_stepAt = N::NowMs();
 }
 
-// The stood thing is told once its element id and, for a container, its contents slot are there.
+// The box gets its bill by the game's own put-in once its contents slot is bound, then goes into a backpack the same way;
+// the backpack is told once the lane has published it. Neither the bill nor the box stays in the host's world.
+void Nest() {
+    if (!g_nest) return;
+    void* const box = g_inner.Get();
+    if (g_nest == 1) {
+        if (!box) return End(RV::Outcome::Invalid, "the box to fill is gone");
+        if (!CF::SlotBound(box)) {
+            if (Late(g_stepAt)) End(RV::Outcome::Invalid, "the box to fill never bound its contents slot");
+            return;
+        }
+        ue_wrap::FVector at{};
+        E::TryGetActorLocation(box, at);
+        void* const bill = coop::dev::coffee_drill::detail::SpawnProp(L"prop_C", {at.X, at.Y, at.Z + 60.f}, g_nestName.c_str());
+        const bool took = bill && CF::AddObject(box, bill);
+        if (bill) E::DestroyActor(bill);
+        void* pack = nullptr;
+        if (!took || CF::Spawn(DP::kPackPath, {at.X, at.Y, at.Z + 30.f}, pack) != CF::Spawned::Ok)
+            return End(RV::Outcome::Invalid, "the box did not take the bill, or the backpack for it did not spawn");
+        g_made.Set(pack);
+        g_nest = 2;
+        return;
+    }
+    void* const outer = g_made.Get();
+    if (!outer) return End(RV::Outcome::Invalid, "the backpack for the box is gone");
+    if (g_nest == 2) {
+        if (!CF::SlotBound(outer)) {
+            if (Late(g_stepAt)) End(RV::Outcome::Invalid, "the backpack for the box never bound its contents slot");
+            return;
+        }
+        if (!box || !CF::AddObject(outer, box)) return End(RV::Outcome::Invalid, "the backpack did not take the box");
+        E::DestroyActor(box);
+        g_nest = 3;
+        return;
+    }
+    const auto eid = coop::element::Registry::Get().EidForActor(outer);
+    if (eid == coop::element::kInvalidId || !CC::SentBaselineKnown(eid) || Held(outer) != 1) {
+        if (Late(g_stepAt)) End(RV::Outcome::Invalid, "the backpack with the box was never published");
+        return;
+    }
+    g_nest = 0;
+    Say(kH, "made " + g_makingLeg + " " + std::to_string(static_cast<uint32_t>(eid)));
+}
+
+// The stood thing is told once its element id and, for a container, its contents slot are there. A basket is told once it
+// takes things: its box is off from spawn and the container's own dingus(), which the game runs after a use of it, turns it on.
 void TellMade() {
     if (g_making.empty()) return;
     void* const made = g_made.Get();
@@ -143,8 +227,28 @@ void TellMade() {
         if (Late(g_stepAt)) End(RV::Outcome::Invalid, "what the host stood for '" + g_making + "' never became ready");
         return;
     }
+    if (g_making == "basket" && !CA::IsArmed(made)) {
+        if (!g_dinged && !coop::dev::container_intent_drill::detail::into::CallDingus(made))
+            return End(RV::Outcome::Invalid, "the basket's dingus did not run");
+        g_dinged = true;
+        if (Late(g_stepAt)) End(RV::Outcome::Invalid, "the basket's box never turned on");
+        return;
+    }
     Say(kH, "made " + g_makingLeg + " " + std::to_string(static_cast<uint32_t>(eid)));
     g_making.clear();
+}
+
+// Slot 1's count of work bills, the ones the k2 legs pay with; 0 when the screen's list does not read.
+uint32_t WorkCount() {
+    std::vector<std::wstring> names;
+    void* const atm = Atm();
+    return atm && AA::BillNames(atm, names) && names.size() >= 3 ? MC::dev::Count(kGuest, names[1]) : 0;
+}
+
+// The key slot 1 says for the bill it announced in `leg`; empty until it does.
+std::wstring SaidKey(const char* leg) {
+    std::string rest;
+    return DC::SeenRestOf(std::string(kC) + "key " + leg + " ", &rest) ? Wide(rest) : std::wstring();
 }
 
 // The stored profile of slot 1 carries a record named `name`.
@@ -206,6 +310,10 @@ void Start(const std::string& leg) {
     g_base.takesBack = MC::dev::TakesBack();
     g_base.births = g_births;
     g_base.held = Held(leg == "t" ? g_basket.Get() : g_pack.Get());
+    g_base.work = WorkCount();
+    g_base.gone = CB::EndedGone();
+    g_base.expired = CB::EndedExpired();
+    g_born.Reset();
     Say(kH, "go " + leg);
 }
 
@@ -265,7 +373,39 @@ void Judge() {
     } else if (leg == "t") {
         if (refusals) return Failed(leg, "the thrown bill was refused: " + said);
         if (Held(g_basket.Get()) > g_base.held) return Done(leg, said);
-    } else if (leg == "j" || leg == "g2") {
+    } else if (leg == "k1") {
+        const std::wstring key = SaidKey("k1");
+        if (!key.empty() && coop::prop_key_index::Find(key))
+            return Failed(leg, "the announced staged bill was born in the host's world: " + said);
+        if (!key.empty() && refusals) return Done(leg, said);
+    } else if (leg == "k2born") {
+        if (refusals) return Failed(leg, "the announced counted bill was refused: " + said);
+        const std::wstring key = SaidKey("k2born");
+        if (!key.empty() && coop::prop_key_index::Find(key)) {
+            if (g_base.work != 1) return End(RV::Outcome::Invalid, "the bill was not counted before its announcement");
+            if (WorkCount() != 0) return Failed(leg, "the bill was born and is still counted: " + said);
+            return Done(leg, said);
+        }
+    } else if (leg == "k2taken") {  // decided once the host's copy is gone: the take-back is heard with the end
+        const std::wstring key = SaidKey("k2born");
+        if (!key.empty() && !coop::prop_key_index::Find(key)) {
+            if (!back || WorkCount() != g_base.work + 1) return Failed(leg, "the bill taken again was not counted: " + said);
+            return Done(leg, said);
+        }
+    } else if (leg == "e") {  // decided once the host's wait for the thrown box's contents is over
+        if (void* const box = g_born.Get()) {
+            void* const inv = ue_wrap::container_inventory::InventoryOf(box);
+            std::vector<SR::SaveRecord> recs;
+            if (inv && coop::props::container_contents_io::ReadRecords(inv, recs) && HoldsMoney(recs))
+                return Failed(leg, "the host's copy of the box holds the staged bill: " + said);
+            if (!CB::WaitKept(box)) {
+                if (CB::EndedGone() != g_base.gone || CB::EndedExpired() != g_base.expired)
+                    return End(RV::Outcome::Invalid, "the box's contents never came");
+                if (!refusals) return End(RV::Outcome::Invalid, "the staged bill never came with the box's contents");
+                return Done(leg, said);
+            }
+        }
+    } else if (leg == "c" || leg == "k2" || leg == "j" || leg == "g2") {
         if (uncounted) return Failed(leg, "a counted bill was refused: " + said);
         if (paid) return Done(leg, said);
     }
@@ -315,6 +455,8 @@ void HostTick(N::Session& s) {
         if (g_ended) return;
     }
     TellMade();
+    Nest();
+    if (g_ended) return;
     if (g_save == 0 && DC::SeenHas(std::string(kC) + "save")) {
         g_save = 1;
         g_saveAt = N::NowMs();
@@ -334,6 +476,11 @@ void HostReset() {
     g_made.Reset();
     g_pack.Reset();
     g_basket.Reset();
+    g_dinged = false;
+    g_born.Reset();
+    g_inner.Reset();
+    g_nestName.clear();
+    g_nest = 0;
     g_births = 0;
     g_save = 0;
     g_readied = false;

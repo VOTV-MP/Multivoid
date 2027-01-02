@@ -21,7 +21,7 @@ inline constexpr const char* kH = "[MONEY-DRILL] H ";
 inline constexpr uint64_t kStepBoundMs = 180000;  // a step that ends on no event says INVALID after this
 inline constexpr float kBillSideCm = -50.f;       // where the host stands a bill by the stand
 inline constexpr float kBoxSideCm = 90.f;         // ... and the backpack
-inline constexpr float kBasketOutCm = 250.f;      // the basket stands this much farther from the ATM
+inline constexpr float kBasketOutCm = 75.f;       // the basket stands this much farther from the ATM
 
 enum class Mode : uint8_t { Off, Ways, Restart };
 Mode TheMode();
