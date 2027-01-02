@@ -132,6 +132,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_soap.cpp
     src/coop/props/prop_can_state.cpp
     src/coop/props/pack_trash_intent.cpp
+    src/coop/props/prop_birth_followers.cpp
     src/coop/props/prop_drop_intent.cpp
     src/coop/props/hit_target_prop.cpp
     src/coop/props/bracket_position_wait.cpp
