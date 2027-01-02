@@ -16,6 +16,7 @@
 #include "coop/items/coingun_sync.h"
 #include "coop/world/greenfire_sync.h"  // the green fire's count
 #include "coop/world/hexpillar_sync.h"  // the pillars' growth
+#include "coop/creatures/wasp_hunt.h"  // a wasp swarm's life
 #include "coop/world/world_actor_fire.h"  // the ground fire's birth vars
 #include "coop/world/world_actor_hexpillar.h"  // a basalt pillar's growth
 #include "coop/element/bind_wait.h"       // GiveUp: a spawn cancelled while its class loads
@@ -254,6 +255,12 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
     if (classW == ue_wrap::hexpillar::kClass && payload.birthLen != 0 &&
         !coop::world_actor_hexpillar::SeedBirth(spawned, payload.birth, payload.birthLen)) {
         UE_LOGW("world-actor[client OnSpawn]: hexpillar_C eid=%u birthLen=%u refused (not a growth) -- the mirror is born small",
+                payload.elementId, payload.birthLen);
+    }
+    // A wasp swarm's BeginPlay sets its life span from the seconds its nest gave it.
+    if (classW == coop::wasp_hunt::kSwarmClass && payload.birthLen != 0 &&
+        !coop::wasp_hunt::SeedBirth(spawned, payload.birth, payload.birthLen)) {
+        UE_LOGW("world-actor[client OnSpawn]: waspSwarm_C eid=%u birthLen=%u refused (not a life) -- the mirror lives the class's own",
                 payload.elementId, payload.birthLen);
     }
     {

@@ -574,6 +574,7 @@ stands with its eggs and whether an eaten egg hid it; one who joins during the l
 | the Easter event | `coop/world/easter_sync`, `coop/world/easter_laser_show`, `coop/props/prop_act_easter`; `ue_wrap/actors/ominous_bunny`, `ue_wrap/actors/red_laser`; its refusal rows in `coop/world/spawn_authority`; `coop/dev/easter_drill` |
 | the basalt pillars | `coop/world/hexpillar_sync`; `ue_wrap/world/hexpillar`; `coop/dev/hexpillar_drill` |
 | the shrimp ritual's spawner | `coop/world/argy_spawner`, `coop/creatures/served_player` (its nearest record); `coop/dev/argy_drill` |
+| a wasp nest's hunt | `coop/creatures/wasp_hunt`, `coop/creatures/served_player` (its nearest record, from the actor itself); `coop/dev/wasp_drill` |
 | Wolfgang | `coop/creatures/npc_mirror_families` (its row); `coop/dev/wolfgang_drill` |
 | the horde's saucer | `coop/world/alien_dropper_sync`; `ue_wrap/actors/alien_dropper`; `coop/dev/dropper_drill`, `coop/dev/dropper_red` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |
