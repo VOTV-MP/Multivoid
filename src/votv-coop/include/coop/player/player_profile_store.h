@@ -20,6 +20,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -67,8 +68,14 @@ using AmendFn = bool (*)(const std::string& guid, std::vector<uint8_t>& blob);
 bool SetAmender(AmendFn fn);
 
 // The newest profile of `guid`: the one held in memory, else the file (FNV-verified, falling back
-// to the .bak of the last good file when the file is bad or gone). A corrupt file never yields unverified bytes.
-Found Get(const std::string& guid, std::vector<uint8_t>& outBlob);
+// to the .bak of the last good file when the file is bad or gone). A corrupt file never yields unverified bytes. `outMoney`,
+// when given, takes the host's count that goes beside it: this world's own (SetMoney), else the stored one; empty for none.
+Found Get(const std::string& guid, std::vector<uint8_t>& outBlob, std::optional<std::string>* outMoney = nullptr);
+
+// The host's count beside the profile of `guid` for the loaded world, a text with no quote or backslash (the file's "money"
+// field). It travels with the blob: a change of it alone marks the profile changed, made from what is stored when nothing is
+// held, so the next save writes it; the blob is never touched. `nickJson` goes with a profile made so.
+void SetMoney(const std::string& guid, const std::string& money, const std::string& nickJson);
 
 // This player's stored profile did not read, or was written by a build this one cannot parse.
 // Its files are renamed to <name>.unread-<epoch seconds> beside the set, for recovery by hand, and the

@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -31,8 +32,9 @@ struct Retried {
 class Book {
 public:
     // A counted save of the world `serial` froze these bytes for `slot`; they replace what was owed there for `guid`.
+    // `money` is the host's count that goes beside them.
     void Freeze(const std::wstring& slot, uint32_t serial, const std::string& guid, std::vector<uint8_t> blob,
-                std::string nick);
+                std::string nick, std::optional<std::string> money = std::nullopt);
 
     // A save of the world `serial` goes to `slot`: what another world froze for the name ends. Returns how many ended.
     size_t Claim(const std::wstring& slot, uint32_t serial);
@@ -63,8 +65,10 @@ public:
     // Writes the line owed to the folder of `slot`. False while it is still owed.
     bool WriteMark(const sets::Slots& at, const std::wstring& slot);
 
-    // The bytes owed for `guid` under `slot`, null for none. Valid until the next call that changes the book.
+    // The bytes owed for `guid` under `slot`, null for none; and the count that goes beside them. Valid until the next call
+    // that changes the book.
     const std::vector<uint8_t>* Find(const std::wstring& slot, const std::string& guid) const;
+    const std::optional<std::string>* FindMoney(const std::wstring& slot, const std::string& guid) const;
 
     bool Empty() const { return slots_.empty(); }  // nothing owed and no line
     bool Owing() const;                            // a profile, for any slot
@@ -85,6 +89,7 @@ private:
         std::string nick;
         uint32_t serial = 0;
         uint64_t order = 0;  // which of two is newer
+        std::optional<std::string> money;
     };
     struct Slot {
         std::wstring name;

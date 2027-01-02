@@ -7,6 +7,9 @@
 //
 // Precedent: Source's server owns the count (basecombatcharacter.cpp:3000), and MTA's server owns what it gave.
 //
+// The count stands beside the player's stored profile (player_profile_store::SetMoney), so a restart of the host reads the
+// host's number. Residual: a profile file from a build before the count, or one restored by hand, counts what it says once.
+//
 // Lifetime: a count is kept across a player's leave and the session's end, and ends at the world's change. A unit agreed to an
 // ATM is reserved until the ATM says what became of the bill; a leave and a session's end give it back.
 //
@@ -18,7 +21,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace coop::net {
 class Session;
@@ -40,6 +45,12 @@ void AddRecord(uint8_t slot, const ue_wrap::save_record::SaveRecord& record, con
 void AddFromContainerTake(uint8_t slot, const ue_wrap::save_record::SaveRecord& record);
 // The item name of the live prop `key` names in the host's world, "" for none: read before a guest's key-only destroy ends it.
 std::wstring NameUnderKey(const std::wstring& key);
+
+// The count `guid`'s player (`slot`) starts from, once per GUID and hosted world, asked where the joiner is handed its
+// profile: the count stored beside it (`stored`) when there is one, else the money records of the stored profile `blob`; an
+// empty count with no stored profile (`blob` null). A rejoin in the same world starts nothing again.
+void SeedFromProfile(uint8_t slot, const std::string& guid, const std::optional<std::string>& stored,
+                     const std::vector<uint8_t>* blob);
 
 // ---- what goes out ----
 

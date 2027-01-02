@@ -23,6 +23,9 @@ inline constexpr size_t kLinesKept = 5;     // the last changes a refusal says
 // `name` in the spelling the table keys on (lower case), empty when it is no money item's name.
 std::wstring MoneyKey(const std::wstring& name);
 
+// The money item `record` itself is, as MoneyKey answers it; empty for another record. What it carries is not asked.
+std::wstring MoneyKeyOf(const ue_wrap::save_record::SaveRecord& record);
+
 // The names of the money items `record` is and carries, one per item.
 void MoneyNamesOf(const ue_wrap::save_record::SaveRecord& record, std::vector<std::wstring>& out);
 
@@ -49,6 +52,10 @@ public:
     // Replaces the counts with `text`'s. False when it is not such a text, and the counts are then empty.
     bool SetText(const std::string& text);
 
+    // Whether this world's count was started (once: a rejoin starts nothing again).
+    bool Seeded() const { return seeded_; }
+    void MarkSeeded() { seeded_ = true; }
+
     // The last kLinesKept changes, for a refusal's line.
     void Note(const std::string& line);
     std::string Lines() const;
@@ -58,6 +65,7 @@ private:
     std::wstring reserved_;
     uint8_t reservedSlot_ = 0;
     std::deque<std::string> lines_;
+    bool seeded_ = false;
 };
 
 // Every player's purse, by GUID.

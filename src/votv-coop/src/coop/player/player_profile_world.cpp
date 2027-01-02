@@ -102,7 +102,8 @@ fs::path World::FilePath(const sets::Slots& at, const std::string& guid) const {
 }
 
 Found World::Get(const sets::Slots& at, bool ours, const std::string& guid, const std::vector<uint8_t>* held,
-                 std::vector<uint8_t>& out) {
+                 std::vector<uint8_t>& out, std::optional<std::string>* money) {
+    if (money) money->reset();
     if (heldBack_.count(guid)) return Found::HeldBack;
     if (held) {
         out = *held;
@@ -111,12 +112,13 @@ Found World::Get(const sets::Slots& at, bool ours, const std::string& guid, cons
     if (!ours) return Found::Absent;  // a mirror of another's world has no set here
     if (const std::vector<uint8_t>* const owedBytes = Owed(guid)) {  // newer than its file
         out = *owedBytes;
+        if (const std::optional<std::string>* const owed = money ? OwedMoney(guid) : nullptr) *money = *owed;
         return Found::Yes;
     }
     if (!resolved_ && !Ready(at, false)) return Found::Busy;
     const fs::path file = FilePath(at, guid);
     fs::path from;
-    switch (files::ReadProfile(file, out, &from)) {
+    switch (files::ReadProfile(file, out, &from, money)) {
     case files::Read::Ok:
         if (from != file)
             UE_LOGW("player_profile: recovered guid=%s inventory from .bak (the primary is bad or gone)", guid.c_str());
@@ -291,7 +293,8 @@ size_t World::Cut(const sets::Slots& at, const std::wstring& written, std::vecto
             UE_LOGI("player_profile: %zu profile(s) still owed to the save '%s' give way to the newer ones its set brings",
                     stale, ue_wrap::log::Text(written).c_str());
     }
-    for (Frozen& one : cuts) owed_.Freeze(written, serial_, one.guid, std::move(one.blob), std::move(one.nick));
+    for (Frozen& one : cuts)
+        owed_.Freeze(written, serial_, one.guid, std::move(one.blob), std::move(one.nick), std::move(one.money));
     if (!previous.empty()) owed_.Carry(previous, written, serial_);
 
     size_t done = 0;

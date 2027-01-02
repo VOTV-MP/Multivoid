@@ -29,12 +29,14 @@ std::wstring MoneyKey(const std::wstring& name) {
     return key.compare(0, prefix.size(), prefix) == 0 ? key : std::wstring();
 }
 
-void MoneyNamesOf(const ue_wrap::save_record::SaveRecord& record, std::vector<std::wstring>& out) {
+std::wstring MoneyKeyOf(const ue_wrap::save_record::SaveRecord& record) {
     std::wstring name;
-    if (ue_wrap::save_record::RecordName(record, name)) {
-        std::wstring key = MoneyKey(name);
-        if (!key.empty()) out.push_back(std::move(key));
-    }
+    return ue_wrap::save_record::RecordName(record, name) ? MoneyKey(name) : std::wstring();
+}
+
+void MoneyNamesOf(const ue_wrap::save_record::SaveRecord& record, std::vector<std::wstring>& out) {
+    std::wstring key = MoneyKeyOf(record);
+    if (!key.empty()) out.push_back(std::move(key));
     for (const auto& child : record.nested) MoneyNamesOf(child, out);
 }
 

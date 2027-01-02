@@ -28,6 +28,7 @@ struct Frozen {
     std::string guid;
     std::vector<uint8_t> blob;
     std::string nick;
+    std::optional<std::string> money{};  // the host's count beside them
 };
 
 // Every call names the folders it works on (`at`, with the game's save folder for the calls that may take a set from
@@ -48,8 +49,9 @@ public:
     // the retry is due, or at once when `now`. False: nothing is read or written for this world yet.
     bool Ready(const sets::Slots& at, bool now);
 
-    // The bytes owed for `guid` to the slot this world was loaded from or last written to, null for none.
+    // The bytes owed for `guid` to the slot this world was loaded from or last written to, null for none; and their count.
     const std::vector<uint8_t>* Owed(const std::string& guid) const { return owed_.Find(last_, guid); }
+    const std::optional<std::string>* OwedMoney(const std::string& guid) const { return owed_.FindMoney(last_, guid); }
 
     // The players held back in this world: nothing of theirs is read, held or written until another is loaded. The first
     // reason stands; `second` is true for the call that made it.
@@ -57,9 +59,10 @@ public:
     std::optional<Why> HeldBack(const std::string& guid) const;
 
     // The newest profile of `guid` as the store's Get answers, before the host's numbers go in: held back; else the copy
-    // held in memory (`held`, null for none); else, in a world of this process's own, the owed bytes, else the file.
+    // held in memory (`held`, null for none); else, in a world of this process's own, the owed bytes, else the file. `money`
+    // takes the count that stands beside owed bytes or a file, empty for none and for a held copy.
     Found Get(const sets::Slots& at, bool ours, const std::string& guid, const std::vector<uint8_t>* held,
-              std::vector<uint8_t>& out);
+              std::vector<uint8_t>& out, std::optional<std::string>* money = nullptr);
 
     // <the set's folder>/<guid>.json, empty while a piece is missing.
     std::filesystem::path FilePath(const sets::Slots& at, const std::string& guid) const;

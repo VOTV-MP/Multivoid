@@ -480,6 +480,27 @@ void Owing(const fs::path& root, int& passed, int& total) {
               "a write that failed is not made again");
     }
     {
+        // The host's count goes with the bytes it was frozen beside, into the file and back; a file written without one has none.
+        Case k = Make(root, L"owed-money");
+        k.PutRecord(L"s1", "state=whole\ncut=1\n");
+        const fs::path file = k.Slot(L"s1") / kGuidFile;
+        std::vector<uint8_t> back;
+        std::optional<std::string> money;
+        const auto reads = [&](const std::vector<uint8_t>& blob) {
+            return files::ReadBlobFile(file, back, &money) == files::Read::Ok && back == blob;
+        };
+        owed::Book book;
+        book.Freeze(L"s1", 1, guid, a, "n", std::string("pmoney_c_1:2"));
+        const std::optional<std::string>* const owed = book.FindMoney(L"s1", guid);
+        check(owed && *owed == std::string("pmoney_c_1:2"), "the count is not owed beside the bytes");
+        check(book.Drain(k.at, L"s1") == 1 && reads(a) && money == std::string("pmoney_c_1:2"),
+              "the count is not written beside the blob");
+        book.Freeze(L"s1", 1, guid, b, "n", std::string());
+        check(book.Drain(k.at, L"s1") == 1 && reads(b) && money && money->empty(), "an empty count does not read back as one");
+        book.Freeze(L"s1", 1, guid, c, "n");
+        check(book.Drain(k.at, L"s1") == 1 && reads(c) && !money, "a file written with no count reads one");
+    }
+    {
         Case k = Make(root, L"owed-retry");
         owed::Now now;
         now.live = L"s1";

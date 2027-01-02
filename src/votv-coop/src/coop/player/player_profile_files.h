@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -40,25 +41,29 @@ bool ProfileFilesIn(const std::filesystem::path& dir, std::vector<std::filesyste
 enum class Read : uint8_t { Absent, Ok, CannotOpen, Bad };
 
 // Reads one stored file into `outBlob`. Defensive against a hand edit: requires the magic, a
-// parseable hex blob and a matching FNV. Never throws, never returns unverified bytes.
-Read ReadBlobFile(const std::filesystem::path& file, std::vector<uint8_t>& outBlob);
+// parseable hex blob and a matching FNV. Never throws, never returns unverified bytes. The host's count beside the blob (the
+// field "money") goes into `outMoney`, empty when the file has no such field; it is read only for a file that reads.
+Read ReadBlobFile(const std::filesystem::path& file, std::vector<uint8_t>& outBlob,
+                  std::optional<std::string>* outMoney = nullptr);
 
 // ReadBlobFile answered Ok.
 bool ParseBlobFile(const std::filesystem::path& file, std::vector<uint8_t>& outBlob);
 
 // The profile stored as `file`: the file itself, else its .bak when the file is bad or absent, never when it cannot be
-// opened. `readFrom`, when given, is the one that gave the blob.
+// opened. `readFrom`, when given, is the one that gave the blob; `outMoney` as ReadBlobFile's, of that one.
 Read ReadProfile(const std::filesystem::path& file, std::vector<uint8_t>& outBlob,
-                 std::filesystem::path* readFrom = nullptr);
+                 std::filesystem::path* readFrom = nullptr, std::optional<std::string>* outMoney = nullptr);
 
-// The text of a profile file holding `blob`.
-std::string FileText(const std::vector<uint8_t>& blob, const std::string& nickJson);
+// The text of a profile file holding `blob`, with the count `money` beside it when there is one. It holds no quote or
+// backslash: the reader takes it as it stands.
+std::string FileText(const std::vector<uint8_t>& blob, const std::string& nickJson,
+                     const std::optional<std::string>& money = std::nullopt);
 
 // Writes the profile `blob` as `file`: the file there is first kept as its .bak, or, when it does not read, moved to a
 // .unread- name (it must not take the good copy's place, and is not written over); both writes are atomic and to disk.
 // Fails, with `why`, when the file there cannot be opened, or its copy or its move cannot be made.
 bool WriteProfile(const std::filesystem::path& file, const std::vector<uint8_t>& blob, const std::string& nickJson,
-                  std::string& why);
+                  std::string& why, const std::optional<std::string>& money = std::nullopt);
 
 // What keeping one came to.
 enum class Keep { Written, Already, Other, Failed };

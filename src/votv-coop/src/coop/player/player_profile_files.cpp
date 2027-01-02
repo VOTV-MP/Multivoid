@@ -185,7 +185,8 @@ bool ProfileFilesIn(const fs::path& dir, std::vector<fs::path>& out) {
     return everyEntryAnswered && !ec;
 }
 
-Read ReadBlobFile(const fs::path& file, std::vector<uint8_t>& outBlob) {
+Read ReadBlobFile(const fs::path& file, std::vector<uint8_t>& outBlob, std::optional<std::string>* outMoney) {
+    if (outMoney) outMoney->reset();
     if (file.empty()) return Read::Absent;
     std::error_code ec;
     const fs::file_type type = fs::status(file, ec).type();
@@ -213,6 +214,8 @@ Read ReadBlobFile(const fs::path& file, std::vector<uint8_t>& outBlob) {
         return Read::Bad;
     }
     outBlob = std::move(blob);
+    std::string money;
+    if (outMoney && JsonStr(doc, "money", money)) *outMoney = std::move(money);
     return Read::Ok;
 }
 
@@ -220,18 +223,20 @@ bool ParseBlobFile(const fs::path& file, std::vector<uint8_t>& outBlob) {
     return ReadBlobFile(file, outBlob) == Read::Ok;
 }
 
-Read ReadProfile(const fs::path& file, std::vector<uint8_t>& outBlob, fs::path* readFrom) {
-    const Read primary = ReadBlobFile(file, outBlob);
+Read ReadProfile(const fs::path& file, std::vector<uint8_t>& outBlob, fs::path* readFrom,
+                 std::optional<std::string>* outMoney) {
+    const Read primary = ReadBlobFile(file, outBlob, outMoney);
     if (primary == Read::Ok && readFrom) *readFrom = file;
     if (primary == Read::Ok || primary == Read::CannotOpen || file.empty()) return primary;
     const fs::path bak = fs::path(file).concat(L".bak");
-    const Read kept = ReadBlobFile(bak, outBlob);
+    const Read kept = ReadBlobFile(bak, outBlob, outMoney);
     if (kept == Read::Ok && readFrom) *readFrom = bak;
     if (kept == Read::Ok || kept == Read::CannotOpen) return kept;
     return primary == Read::Bad || kept == Read::Bad ? Read::Bad : Read::Absent;
 }
 
-std::string FileText(const std::vector<uint8_t>& blob, const std::string& nickJson) {
+std::string FileText(const std::vector<uint8_t>& blob, const std::string& nickJson,
+                     const std::optional<std::string>& money) {
     const uint64_t fnv = coop::blob_chunks::Fnv64(blob);
     const long long epoch = std::chrono::duration_cast<std::chrono::seconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
@@ -243,13 +248,15 @@ std::string FileText(const std::vector<uint8_t>& blob, const std::string& nickJs
     json += nickJson;
     json += "\",\"lastSeen\":";
     json += std::to_string(epoch);
+    if (money) json += ",\"money\":\"" + *money + "\"";
     json += ",\"blob\":\"";
     json += Hex(blob);
     json += "\"}\n";
     return json;
 }
 
-bool WriteProfile(const fs::path& file, const std::vector<uint8_t>& blob, const std::string& nickJson, std::string& why) {
+bool WriteProfile(const fs::path& file, const std::vector<uint8_t>& blob, const std::string& nickJson, std::string& why,
+                  const std::optional<std::string>& money) {
     std::vector<uint8_t> good;
     const Read there = ReadBlobFile(file, good);
     if (there == Read::CannotOpen) {
@@ -271,7 +278,7 @@ bool WriteProfile(const fs::path& file, const std::vector<uint8_t>& blob, const 
         }
     }
     const atomic_file::Result r =
-        atomic_file::Write(file, FileText(blob, nickJson), atomic_file::Mode::Replace, atomic_file::Sync::ToDisk);
+        atomic_file::Write(file, FileText(blob, nickJson, money), atomic_file::Mode::Replace, atomic_file::Sync::ToDisk);
     if (!r.ok()) why = atomic_file::Describe(r);
     return r.ok();
 }

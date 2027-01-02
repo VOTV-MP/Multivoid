@@ -50,8 +50,8 @@ void Book::Prune() {
 }
 
 void Book::Freeze(const std::wstring& slot, uint32_t serial, const std::string& guid, std::vector<uint8_t> blob,
-                  std::string nick) {
-    Set(slot, Entry{guid, std::move(blob), std::move(nick), serial, ++order_});
+                  std::string nick, std::optional<std::string> money) {
+    Set(slot, Entry{guid, std::move(blob), std::move(nick), serial, ++order_, std::move(money)});
 }
 
 size_t Book::Profiles(const Slot& slot) {
@@ -157,6 +157,13 @@ const std::vector<uint8_t>* Book::Find(const std::wstring& slot, const std::stri
     return nullptr;
 }
 
+const std::optional<std::string>* Book::FindMoney(const std::wstring& slot, const std::string& guid) const {
+    if (const Slot* const s = At(slot))
+        for (const Entry& e : s->entries)
+            if (e.guid == guid) return &e.money;
+    return nullptr;
+}
+
 bool Book::Owing() const {
     for (const Slot& s : slots_)
         if (Profiles(s)) return true;
@@ -176,7 +183,7 @@ size_t Book::Drain(const sets::Slots& at, const std::wstring& slot) {
     for (auto it = s->entries.begin(); it != s->entries.end();) {
         std::string why;
         const fs::path file = dir / (std::wstring(it->guid.begin(), it->guid.end()) + L".json");
-        if (files::WriteProfile(file, it->blob, it->nick, why)) {
+        if (files::WriteProfile(file, it->blob, it->nick, why, it->money)) {
             if (it->guid != kPaidAwardsId) ++written;
             it = s->entries.erase(it);
             continue;

@@ -12,6 +12,7 @@
 #include "coop/config/config_registry.h"   // the seams drill's red arm
 #include "coop/items/inventory_wire.h"
 #include "coop/items/item_contents.h"
+#include "coop/items/money_counts.h"
 #include "coop/items/player_profile.h"
 #include "coop/items/save_record_wire.h"  // AppI32, a poll's record counts
 #include "coop/player/player_profile_store.h"
@@ -38,6 +39,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -615,7 +617,8 @@ bool SendInventoryToSlot(int peerSlot) {
     std::vector<uint8_t> blob;
     namespace PS = coop::player_profile_store;
     namespace PC = coop::player_profile_convert;
-    const PS::Found found = PS::Get(guid, blob);
+    std::optional<std::string> money;  // the host's count of the money items stored beside the blob
+    const PS::Found found = PS::Get(guid, blob, &money);
     int emptied = 0;
     PC::Stored stored = PC::Stored::Current;  // read for Found::Yes alone
     if (found == PS::Found::Yes) stored = PC::BringUp(guid, blob, emptied);
@@ -659,7 +662,7 @@ bool SendInventoryToSlot(int peerSlot) {
                         peerSlot, guid.c_str(), put == PS::PutOutcome::Quarantined ? "Quarantined" : "InvalidGuid");
                 break;
             }
-            usable = PS::Get(guid, blob) == PS::Found::Yes;
+            usable = PS::Get(guid, blob, &money) == PS::Found::Yes;
             UE_LOGI("player_inventory: slot %d guid=%s -- its stored profile converted, %d container(s) empty",
                     peerSlot, guid.c_str(), emptied);
             break;
@@ -695,6 +698,9 @@ bool SendInventoryToSlot(int peerSlot) {
         // The bytes the joiner is handed are the host's own (the store's, amended): what they count is the host's to start from.
         coop::item_contents::SeedFromStoredProfile(static_cast<uint8_t>(peerSlot), guid, blob);
     }
+    // How many money items the player holds starts from what the host stored, once per GUID and world.
+    coop::money_counts::SeedFromProfile(static_cast<uint8_t>(peerSlot), guid, usable ? money : std::nullopt,
+                                        usable ? &blob : nullptr);
     const size_t bytes = blob.size();
     // The count of emptied containers stays owed until a push of it is applied.
     if (PST::PushToSlot(peerSlot, std::move(blob), PC::Untold(guid), [guid = std::string(guid)] { PC::Told(guid); })) {

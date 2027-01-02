@@ -9,10 +9,13 @@
 #include "coop/cheats/cheat_rights.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/items/inventory_wire.h"
+#include "coop/items/player_profile.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/player_profile_store.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/session/player_handshake.h"
 
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/hot_path_guard.h"
@@ -46,12 +49,18 @@ bool CheatsOpen(uint8_t slot) {
     return coop::cheats::rights::SenderMayUseMenu(*g_session, slot) || coop::cheats::rights::SenderMayCheat(*g_session, slot);
 }
 
+// The count goes beside the player's stored profile after each change of it.
+void Store(const detail::Purse& purse, uint8_t slot, const std::string& guid) {
+    PS::SetMoney(guid, purse.Text(), PS::NickForJson(coop::player_handshake::NicknameForSlot(slot)));
+}
+
 void NoteChange(detail::Purse& purse, uint8_t slot, char sign, const std::wstring& name, const char* way) {
     std::string line(1, sign);
     for (const wchar_t c : name) line += static_cast<char>(c);  // MoneyKey: ASCII
     purse.Note(line + " (" + way + ")");
     UE_LOGI("money_counts: slot %u %c'%ls' (%s), the host counts %u", static_cast<unsigned>(slot), sign, name.c_str(), way,
             static_cast<unsigned>(purse.Count(name)));
+    Store(purse, slot, coop::roster_ledger::Get(slot).guid);
 }
 
 // The one line of a refusal by the count: what, how many, which way, and what came and went before it.
@@ -91,6 +100,32 @@ void AddRecord(uint8_t slot, const ue_wrap::save_record::SaveRecord& record, con
     detail::Purse* const purse = PurseOf(slot);
     if (!purse) return;
     for (const std::wstring& name : names) AddName(*purse, slot, name, way);
+}
+
+void SeedFromProfile(uint8_t slot, const std::string& guid, const std::optional<std::string>& stored,
+                     const std::vector<uint8_t>* blob) {
+    UE_ASSERT_GAME_THREAD("money_counts::SeedFromProfile");
+    if (!IsHost() || slot < 1 || slot >= N::kMaxPeers || guid.empty()) return;
+    detail::Purse& purse = g_book.Of(guid);
+    if (purse.Seeded()) return;
+    purse.MarkSeeded();
+    const char* from = "no stored profile";
+    // [dev] the nofield red: the stored count is not read, the profile's money records are counted instead.
+    if (stored && !dev::Red("nofield")) {
+        from = "the count stored beside the profile";
+        if (!purse.SetText(*stored))
+            UE_LOGW("money_counts: slot %u's stored count does not read -- it starts empty", static_cast<unsigned>(slot));
+    } else if (blob) {
+        from = "the money records of the stored profile";
+        coop::player_profile::Profile profile;
+        if (coop::inventory_wire::Deserialize(*blob, profile))
+            coop::player_profile::ForEachRecord(profile, [&](const ue_wrap::save_record::SaveRecord& r) {
+                const std::wstring name = detail::MoneyKeyOf(r);
+                if (!name.empty()) purse.Add(name);
+            });
+    }
+    UE_LOGI("money_counts: slot %u's count starts from %s: '%s'", static_cast<unsigned>(slot), from, purse.Text().c_str());
+    Store(purse, slot, guid);
 }
 
 bool Refuses(uint8_t slot, const std::wstring& name, const char* way) {

@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
+#include <optional>
 #include <system_error>
 #include <unordered_map>
 #include <unordered_set>
@@ -46,9 +47,17 @@ struct Held {
     bool                 changed = false;   // since the last gather
     std::vector<uint8_t> atGather;          // valid while `uncut`
     std::string          nickAtGather;
+    std::optional<std::string> moneyAtGather;  // the host's count as it stood at that gather
     bool                 uncut = false;     // gathered, no save has taken it yet
 };
 std::unordered_map<std::string, Held> g_held;
+// The host's count beside each player's profile (SetMoney), for the loaded world: it outlives a held copy.
+std::unordered_map<std::string, std::string> g_money;
+
+std::optional<std::string> MoneyOf(const std::string& guid) {
+    const auto it = g_money.find(guid);
+    return it == g_money.end() ? std::nullopt : std::optional<std::string>(it->second);
+}
 std::unordered_set<std::string> g_keepSaid;     // the copy of their old profile failed: said once
 bool g_holdRecordBusy = false;   // [dev] a drill's hold on the save's record
 
@@ -102,6 +111,7 @@ bool See() {
         UE_LOGI("player_profile: another world was loaded -- %zu held profile(s) of the previous one dropped",
                 g_held.size());
     g_held.clear();
+    g_money.clear();
     g_keepSaid.clear();
     g_world.Enter(live.serial, live.slot);
     // The seams drill's red arm (never set): the new world is not announced.
@@ -141,7 +151,7 @@ std::vector<world::Frozen> TakeCuts() {
         if (h.uncut) {
             std::vector<uint8_t> cut = std::move(h.atGather);
             Amended(it->first, cut);
-            cuts.push_back(world::Frozen{it->first, std::move(cut), h.nickAtGather});
+            cuts.push_back(world::Frozen{it->first, std::move(cut), h.nickAtGather, std::move(h.moneyAtGather)});
             h.uncut = false;
             h.atGather = {};
         }
@@ -204,19 +214,43 @@ bool SetAmender(AmendFn fn) {
     return true;
 }
 
-Found Get(const std::string& guid, std::vector<uint8_t>& outBlob) {
+Found Get(const std::string& guid, std::vector<uint8_t>& outBlob, std::optional<std::string>* outMoney) {
     const bool ours = See();
+    if (outMoney) outMoney->reset();
     if (g_holdRecordBusy && guid == kPaidAwardsId) return Found::Busy;
     const auto it = g_held.find(guid);
     const std::vector<uint8_t>* const held = it != g_held.end() ? &it->second.blob : nullptr;
-    const Found found = g_world.Get(StoredBySaves(/*quiet=*/false), ours, guid, held, outBlob);
-    if (found == Found::Yes) Amended(guid, outBlob);
+    const Found found = g_world.Get(StoredBySaves(/*quiet=*/false), ours, guid, held, outBlob, outMoney);
+    if (found == Found::Yes) {
+        Amended(guid, outBlob);
+        if (outMoney && g_money.count(guid)) *outMoney = MoneyOf(guid);  // this world's own is newer than any stored one
+    }
     return found;
+}
+
+void SetMoney(const std::string& guid, const std::string& money, const std::string& nickJson) {
+    if (!coop::player_handshake::IsValidGuid(guid) || guid == kPaidAwardsId) return;
+    const bool ours = See();
+    if (g_world.HeldBack(guid)) return;
+    g_money[guid] = money;
+    auto it = g_held.find(guid);
+    if (it == g_held.end()) {
+        // Not held, as after a save cut it: made from what is owed or on disk, so the next save writes the new count. With no
+        // stored profile at all the next Put makes one, and the count is here for it.
+        std::vector<uint8_t> blob;
+        if (g_world.Get(StoredBySaves(/*quiet=*/false), ours, guid, nullptr, blob) != Found::Yes) return;
+        it = g_held.emplace(guid, Held{}).first;
+        it->second.hash = coop::blob_chunks::Fnv64(blob);
+        it->second.blob = std::move(blob);
+        it->second.nick = nickJson;
+    }
+    it->second.changed = true;
 }
 
 const char* HoldBack(const std::string& guid, Why why) {
     See();
     g_held.erase(guid);
+    g_money.erase(guid);
     const auto [held, first] = g_world.HoldBack(guid, why);
     if (first)
         UE_LOGE("player_profile: guid=%s is held back for the rest of this hosted world (%s) -- nothing of this player "
@@ -232,6 +266,7 @@ const char* Quarantine(const std::string& guid) {
     See();
     if (const auto why = g_world.HeldBack(guid)) return HeldBackLine(*why);
     g_held.erase(guid);
+    g_money.erase(guid);
     const fs::path file = g_world.FilePath(Stored(), guid);
     if (!file.empty()) {
         // The name no longer ends in .json or .bak, so the set's copies and removals leave the files alone.
@@ -371,6 +406,7 @@ void MarkWorldGathered() {
         if (!h.changed) continue;
         h.atGather = h.blob;
         h.nickAtGather = h.nick;
+        h.moneyAtGather = MoneyOf(guid);
         h.uncut = true;
         h.changed = false;
     }
