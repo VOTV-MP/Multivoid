@@ -4,10 +4,14 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/guest_acts_red.h"  // [dev] the guest's acts drill's red arm
+#include "coop/element/registry.h"    // EidForActor: a synced prop
 #include "coop/net/session.h"
-#include "coop/props/prop_drive_stream.h"  // IsParked: a prop the host's stream moves here
+#include "coop/player/players_registry.h"  // Local: this player's own grab
+#include "coop/props/prop_drive_stream.h"  // IsParked: a module the host's stream moves here
 #include "coop/props/remote_prop.h"  // IsActorUnderAnyDrive: a prop a remote player carries
 
+#include "ue_wrap/engine/engine_mainplayer.h"  // IsMainPlayerGrabbing
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"  // FindParamOffset
@@ -127,6 +131,9 @@ const Entry kEntries[] = {
     {&kRowRadarMod4Overlap},
 };
 constexpr int kEntryCount = static_cast<int>(sizeof(kEntries) / sizeof(kEntries[0]));
+// The first entries take by touch: the port, the rack, the drive box, the reel case and the tape wall's two reel boxes.
+// The rest are the module slots.
+constexpr int kTouchEntries = 6;
 constexpr int kTagBase = 0x4D534C00;  // 'MSL' and the entry's index
 constexpr int kTagSack = kTagBase + 0x80;
 
@@ -149,16 +156,17 @@ bool Control() {
 }
 
 // Why a take is left to another machine's world.
-enum class Why : uint8_t { None, CarriedProp, StreamedProp, CarriedDevice };
+enum class Why : uint8_t { None, CarriedProp, StreamedProp, CarriedDevice, NotHeld };
 constexpr const char* kWhy[] = {"", "a prop a remote player carries", "a prop the host streams",
-                                "the device a remote player carries"};
+                                "the device a remote player carries", "a synced prop this player does not hold"};
 
-// What holds `prop` here: a remote player's hand, or, on a client, the host's stream moving its copy (locked or
-// parked). On the host every prop a guest syncs is streamed in as well, and the host's world takes those.
-Why HeldElsewhere(const coop::net::Session& s, void* prop) {
-    if (coop::remote_prop::IsActorUnderAnyDrive(prop)) return Why::CarriedProp;
-    if (s.role() == coop::net::Role::Client && coop::prop_drive_stream::IsParked(prop)) return Why::StreamedProp;
-    return Why::None;
+// CLIENT, the takes by touch: what a hand carries is taken by its carrier's world, what no hand carries by the host's.
+// True for a prop with an element id that this player's own grab holds neither itself nor by the device.
+bool NotInThisPlayersHands(void* device, void* prop) {
+    if (coop::element::Registry::Get().EidForActor(prop) == coop::element::kInvalidId) return false;
+    void* const self = coop::players::Registry::Get().Local();
+    return !(self && (ue_wrap::engine::IsMainPlayerGrabbing(self, prop) ||
+                      ue_wrap::engine::IsMainPlayerGrabbing(self, device)));
 }
 
 sg::Verdict Refuse(void* device, void* prop, Why why) {
@@ -172,15 +180,16 @@ sg::Verdict Refuse(void* device, void* prop, Why why) {
     if (++g_refused <= 20 || g_refused % 100 == 0)
         UE_LOGI("mirror_slot_entry: %ls does not take %ls, %s -- %s (%llu refused)", R::ClassNameOf(device).c_str(),
                 R::ClassNameOf(prop).c_str(), what,
-                why == Why::StreamedProp ? "the host's world does" : "its carrier's world does",
+                why == Why::StreamedProp || why == Why::NotHeld ? "the host's world does" : "its carrier's world does",
                 static_cast<unsigned long long>(g_refused));
     return sg::Verdict::Cancel;
 }
 
-// The entry and a prop held elsewhere, either one: the prop entering, or the device itself in a remote player's hands
-// (a rack or a reel case taking a resting prop). The host's stream counts for the entering prop alone. Our own calls
-// are no exception: a carried mirror only ever moves by the pose drive's teleport, whose overlap update fires the
-// entry inside that call.
+// The entry and a prop that is not this world's to take: a remote player's carried prop or device (a rack or a reel case
+// taking a resting prop), and on a client a synced prop in nobody's hand here. The desk's and radar panel's module entries
+// ask the host's stream instead, on a client: props/module_hand judges who brought a module. Our own calls are no
+// exception: a carried mirror only ever moves by the pose drive's teleport, whose overlap update fires the entry inside
+// that call.
 sg::Verdict OnEntryPre(const sg::Call& call) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || !call.locals) return sg::Verdict::Run;
@@ -196,7 +205,16 @@ sg::Verdict OnEntryPre(const sg::Call& call) {
     if (off < 0) return sg::Verdict::Run;
     void* actor = *reinterpret_cast<void* const*>(call.locals + off);
     if (!actor) return sg::Verdict::Run;
-    Why why = HeldElsewhere(*s, actor);
+    Why why = Why::None;
+    if (coop::remote_prop::IsActorUnderAnyDrive(actor)) {
+        why = Why::CarriedProp;
+    } else if (s->role() == coop::net::Role::Client) {
+        if (index >= kTouchEntries) {
+            if (coop::prop_drive_stream::IsParked(actor)) why = Why::StreamedProp;
+        } else if (!coop::dev::guest_acts_red::Is("touch") && NotInThisPlayersHands(call.object, actor)) {
+            why = Why::NotHeld;
+        }
+    }
     if (why == Why::None && coop::remote_prop::IsActorUnderAnyDrive(call.object)) why = Why::CarriedDevice;
     return why == Why::None ? sg::Verdict::Run : Refuse(call.object, actor, why);
 }

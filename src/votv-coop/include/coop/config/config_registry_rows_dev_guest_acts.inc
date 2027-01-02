@@ -2,7 +2,8 @@
 // (coop/dev/guest_acts_drill). Included by config_registry_rows_dev_siblings.inc at its end. The entry forms are
 // config_registry_rows.inc's.
 
-CFG_ENUM(guest_acts_red, "guest_acts_red", "dev", "off", "off|sack|ghost", "VOTVCOOP_GUEST_ACTS_RED",
+CFG_ENUM(guest_acts_red, "guest_acts_red", "dev", "off", "off|sack|ghost|touch", "VOTVCOOP_GUEST_ACTS_RED",
     "Red arms of the guest's acts drill (coop/dev/guest_acts_red.h), never set in play. sack (host): a guest's take-off "
     "of the drone's sack is not run. ghost (client): the drone sack's takenByDrone is not written before this copy is "
-    "destroyed, so the copy's own end spawns a new one.")
+    "destroyed, so the copy's own end spawns a new one. touch (client): a device's take by touch is not refused for a "
+    "synced prop nobody holds here.")
