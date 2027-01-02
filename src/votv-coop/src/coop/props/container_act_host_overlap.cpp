@@ -427,8 +427,9 @@ void Tick() {
     if (!g_waiting.HasEdgeRows()) return;   // the tick pays a scan of at most kTableRows rows, and only with such a row
     UE_ASSERT_GAME_THREAD("container_act_host::overlap::Tick");
     for (const WaitRow& w : g_waiting.TakeExpired(coop::net::NowMs())) {
+        // Counted and said at INFO, not noted as a sender's refusal: a wait that runs out names no sender, and the host's own
+        // still prop ends here too.
         detail::Bump(Tally::PutOverlapUnread);
-        detail::NoteRefusal(0, TallyName(Tally::PutOverlapUnread));
         UE_LOGI("container_act: a waiting overlap put on container %u is refused: its %s did not come in %llu ms (%s)",
                 static_cast<unsigned>(w.containerEid), w.kind == P::WaitKind::Bind ? "bind" : "read",
                 static_cast<unsigned long long>(P::kUnreadWaitMs), TallyName(Tally::PutOverlapUnread));
