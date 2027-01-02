@@ -11,7 +11,7 @@ scientists.pak     (walter_v1sc + sci_v1sc + rvi_scientist_v1sc + luther_v1sc)
 
 Beside it `walkie.pak` holds the meshes of the walkie-talkie, switched on, switched off, empty and open with either battery, with
 their textures and material instances, a display for each level of the gauge among them (`coop/items/walkie_rows`); they are static
-meshes, which the skin list passes over. Where the model comes from is in `THIRD-PARTY-NOTICES.md`.
+meshes, which the skin list passes over. Where the model comes from is in `THIRD-PARTY-NOTICES.md`, and the scripts that draw them are in `source/` (below).
 
 `signal_module.pak` holds the mesh of the signal module and the two materials of its lamp, all of our own making.
 
@@ -38,6 +38,21 @@ block-compressed format (BC1/DXT1 is 8:1 on an opaque diffuse, BC7 4:1); that wo
 payload again and cut GPU memory at runtime, which Zlib does not, since a compressed pak still
 decompresses to 4 MiB per texture in VRAM. Zlib is the packaging fix; the texture format is the
 asset fix.
+
+## The sources of walkie.pak and signal_module.pak
+
+The meshes and textures of the walkie-talkie and the tower module are drawn by these Python scripts (NumPy and Pillow).
+`radio.py` builds the walkie-talkie and its screens, `relay.py` the module; `cook_radio.py` and `cook_relay.py` write the
+paks. The writers (`cooklib.py`, `pkg.py`, `ua.py`, `smesh.py`, `pak.py`) take the game's own cooked assets as format
+templates, read out of the game's pak (`pakx.py`, `pakls.py`), and replace the mesh and pixel data.
+
+```
+export VOTV_PAK=".../VotV/Content/Paks/VotV-WindowsNoEditor.pak"   # the game, 0.9.0n
+python3 assets/paks/source/cook_radio.py <empty dir> assets/paks/walkie.pak
+python3 assets/paks/source/cook_relay.py <another empty dir> assets/paks/signal_module.pak
+```
+
+On the machine they were made on, these two commands give the committed paks byte for byte.
 
 ## Tracking
 
