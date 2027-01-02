@@ -3,7 +3,7 @@
 
 #include "coop/items/money_counts.h"
 
-#include "money_counts_seams.h"
+#include "money_counts_detail.h"
 #include "money_counts_table.h"
 
 #include "coop/cheats/cheat_rights.h"
@@ -219,13 +219,16 @@ void ReturnReserved(uint8_t slot, const char* why) {
                 name.c_str(), why);
 }
 
-void Install(N::Session* session) {
+namespace detail {
+
+void Bind(N::Session* session) {
     g_session = session;
     if (g_registered) return;
     g_registered = true;
     PS::SubscribeWorldChanged(&OnWorldChanged);
-    detail::InstallSeams();
 }
+
+}  // namespace detail
 
 void OnPeerLeft(uint8_t slot) {
     if (dev::Red("keep_reserved")) return;

@@ -3,7 +3,7 @@
 // the name under a key a guest's key-only destroy is about to end, and an accepted drop's birth, which takes it out. A backpack
 // handed over feeds AddRecord from coop/props/pack_handover.
 
-#include "money_counts_seams.h"
+#include "money_counts_detail.h"
 
 #include "coop/items/money_counts.h"
 
@@ -88,13 +88,12 @@ std::wstring NameUnderKey(const std::wstring& key) {
     return actor ? ue_wrap::prop::GetPropNameString(actor) : std::wstring();
 }
 
-namespace detail {
-
-void InstallSeams() {
+// Defined here, with the seams it subscribes, so that only this file uses the other. The judged take of a world prop and the
+// accepted births of drop intents; each subscription is taken once.
+void Install(coop::net::Session* session) {
+    detail::Bind(session);
     coop::remote_prop::SubscribeJudgedDestroy(&OnJudgedDestroy);
     coop::prop_drop_intent::SubscribeBirthAccepted(&OnBirthAccepted);
 }
-
-}  // namespace detail
 
 }  // namespace coop::money_counts
