@@ -63,6 +63,12 @@ void Spend(uint8_t slot, const std::wstring& name, const char* way);
 // The question and the spend in one, for a way the cheat rule opens.
 bool TrySpend(uint8_t slot, const std::wstring& name, const char* way);
 
+// What follows a dropped container into the world: the money records past what the host counts for the player are taken out
+// of `records`, nested ones included, and how many were. Nothing is spent here. A player the cheat rule lets keeps them all.
+size_t TakeOutUncounted(uint8_t slot, std::vector<ue_wrap::save_record::SaveRecord>& records, const char* way);
+// The money records of the first `n` of `records`, nested ones included, went into the world.
+void SpendRecords(uint8_t slot, const std::vector<ue_wrap::save_record::SaveRecord>& records, size_t n, const char* way);
+
 // ---- the reserved unit (one per player) ----
 
 // Holds one free unit back for an agreed payment. False, and said, when the player has none or one is reserved already.

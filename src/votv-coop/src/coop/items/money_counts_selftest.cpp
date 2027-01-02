@@ -93,6 +93,22 @@ void Carried() {
     Check(names.empty(), "a record with no name");
 }
 
+// A dropped container's contents against the count: the earlier records are kept up to the free units, the rest taken out.
+void PastTheCount() {
+    Purse p;
+    p.Add(kOne);
+    p.Add(kOne);
+    p.Reserve(kOne, 1, false);
+    SaveRecord inner = Named(L"box");
+    inner.nested = {Named(L"pmoney_c_1"), Named(L"mre")};
+    std::vector<SaveRecord> recs{Named(L"pmoney_c_1"), Named(L"pmoney_c_5"), inner};
+    std::vector<std::wstring> taken;
+    detail::TakeOutPast(p, recs, taken);
+    Check(recs.size() == 2 && recs[0].names[0][0] == kOne && recs[1].nested.size() == 1 && recs[1].nested[0].names[0][0] == L"mre",
+          "what is kept of a container's records");
+    Check(taken.size() == 2 && taken[0] == kFive && taken[1] == kOne && p.Count(kOne) == 2, "what is taken out, nothing spent");
+}
+
 void Capped() {
     Purse p;
     bool all = true;
@@ -137,6 +153,7 @@ void RunSelftest() {
     InAndOut();
     Reserved();
     Carried();
+    PastTheCount();
     Capped();
     Text();
     Lines();

@@ -1,7 +1,7 @@
-// coop/items/money_counts_seams.cpp -- what comes in to coop/items/money_counts from the host's own world, each item read from
-// the host's side before it goes: a judged take of a world prop (its own name, and a container's money), a committed take from
-// a container, and the name under a key a guest's key-only destroy is about to end. A backpack handed over feeds AddRecord
-// from coop/props/pack_handover.
+// coop/items/money_counts_seams.cpp -- what coop/items/money_counts learns from the host's own world, each item read from
+// the host's side: a judged take of a world prop (its own name, and a container's money), a committed take from a container,
+// the name under a key a guest's key-only destroy is about to end, and an accepted drop's birth, which takes it out. A backpack
+// handed over feeds AddRecord from coop/props/pack_handover.
 
 #include "money_counts_seams.h"
 
@@ -13,6 +13,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"  // kMaxPeers
 #include "coop/props/container_contents_io.h"
+#include "coop/props/prop_drop_intent.h"
 #include "coop/props/prop_key_index.h"
 #include "coop/props/remote_prop.h"
 
@@ -65,6 +66,11 @@ void OnJudgedDestroy(int slot, N::PropActFamily family, coop::element::ElementId
     for (const std::wstring& name : t.names) Add(t.slot, name, "a take from the world");
 }
 
+// The host spawned the prop of an accepted drop intent: a money item is read by the name it has in the host's world.
+void OnBirthAccepted(uint8_t slot, coop::prop_drop_intent::BirthSource, const std::wstring&, const std::wstring&, void* actor) {
+    Spend(slot, ue_wrap::prop::GetPropNameString(actor), "a drop into the world");
+}
+
 }  // namespace
 
 void AddFromContainerTake(uint8_t slot, const SR::SaveRecord& record) {
@@ -82,7 +88,10 @@ std::wstring NameUnderKey(const std::wstring& key) {
 
 namespace detail {
 
-void InstallSeams() { coop::remote_prop::SubscribeJudgedDestroy(&OnJudgedDestroy); }
+void InstallSeams() {
+    coop::remote_prop::SubscribeJudgedDestroy(&OnJudgedDestroy);
+    coop::prop_drop_intent::SubscribeBirthAccepted(&OnBirthAccepted);
+}
 
 }  // namespace detail
 

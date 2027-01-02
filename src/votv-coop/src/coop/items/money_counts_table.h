@@ -68,6 +68,10 @@ private:
     bool seeded_ = false;
 };
 
+// The money records of `records`, nested included, past the free units of `purse` are taken out of them, earlier ones kept.
+// Their names go to `taken`, one per record. Nothing is spent.
+void TakeOutPast(const Purse& purse, std::vector<ue_wrap::save_record::SaveRecord>& records, std::vector<std::wstring>& taken);
+
 // Every player's purse, by GUID.
 class Book {
 public:

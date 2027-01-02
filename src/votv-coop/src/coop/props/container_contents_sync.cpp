@@ -23,6 +23,7 @@
 #include "coop/dev/container_route_census.h"  // the census counts the slices a route sends
 #include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
+#include "coop/items/money_counts.h"
 #include "coop/items/save_record_wire.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/session.h"
@@ -250,7 +251,12 @@ Ingest ParseAndApply(const std::vector<uint8_t>& blob, uint32_t& outEid, uint8_t
     // all of it is the host's own and is kept beside the author's: replacing it would lose the host's
     // item, refusing the slice would lose the author's. Read raw: these records stay in this array.
     bool merged = false;
+    size_t theirs = 0, uncounted = 0;  // the thrower's records kept, and its money records left out
     if (birth) {
+        // A money item enters the world only out of the host's count for the thrower (coop/items/money_counts). Asked
+        // before the merge: the host's own records are none of the thrower's.
+        uncounted = coop::money_counts::TakeOutUncounted(senderSlot, recs, "a dropped container's contents");
+        theirs = recs.size();
         void* actor = LivePropActor(outEid);
         void* inv = actor && ci::IsContainer(actor) ? ci::InventoryOf(actor) : nullptr;
         std::vector<SR::SaveRecord> hostRecs;
@@ -274,7 +280,10 @@ Ingest ParseAndApply(const std::vector<uint8_t>& blob, uint32_t& outEid, uint8_t
     // Host, a client's birth applied. the sent baseline keeps the host's own drain from re-broadcasting
     // the identical slice back the long way round.
     if (outcome == Ingest::Applied && IsHost() && senderSlot != 0) {
-        if (birth) cb::Complete(bornActor);
+        if (birth) {
+            cb::Complete(bornActor);
+            coop::money_counts::SpendRecords(senderSlot, recs, theirs, "a dropped container's contents");
+        }
         if (merged) {
             // The author lacks the host's part: the merged contents go to every peer, the author
             // included, by the host's own fan-out on the next sweep.
@@ -298,9 +307,11 @@ Ingest ParseAndApply(const std::vector<uint8_t>& blob, uint32_t& outEid, uint8_t
         // applied on a replay is the host's new truth just as much as one that applied on arrival,
         // and relaying only the second kind left every other peer without it, silently.
         if (auto* s = g_session.load(std::memory_order_acquire)) {
-            std::vector<uint8_t> relayed = blob;
+            // With records left out, the others are told what the host holds, and the thrower's copy is put right.
+            std::vector<uint8_t> relayed = uncounted ? cw::Pack(outEid, recs, hostFlags) : blob;
             cw::SetFlags(relayed, hostFlags);
             internal::RelayToOthers(s, senderSlot, outEid, relayed);
+            if (uncounted) SendTruthToSlot(outEid, senderSlot);
         }
     }
     return outcome;

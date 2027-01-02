@@ -16,7 +16,30 @@ constexpr uint32_t kMaxCount = 1000000;  // what one name's text field holds, fa
 // The characters a name of the game's list has; a text field is parted by ':' and ','.
 bool NameChar(wchar_t c) { return (c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9') || c == L'_'; }
 
+// TakeOutPast's walk: `used` is what the records kept so far take of the free units.
+void TakeOut(const Purse& purse, std::map<std::wstring, uint32_t>& used, std::vector<ue_wrap::save_record::SaveRecord>& records,
+             std::vector<std::wstring>& taken) {
+    for (auto it = records.begin(); it != records.end();) {
+        std::wstring name = MoneyKeyOf(*it);
+        if (!name.empty()) {
+            if (used[name] >= purse.Free(name)) {
+                taken.push_back(std::move(name));
+                it = records.erase(it);
+                continue;
+            }
+            ++used[name];
+        }
+        TakeOut(purse, used, it->nested, taken);
+        ++it;
+    }
+}
+
 }  // namespace
+
+void TakeOutPast(const Purse& purse, std::vector<ue_wrap::save_record::SaveRecord>& records, std::vector<std::wstring>& taken) {
+    std::map<std::wstring, uint32_t> used;
+    TakeOut(purse, used, records, taken);
+}
 
 std::wstring MoneyKey(const std::wstring& name) {
     const std::wstring prefix = kPrefix;

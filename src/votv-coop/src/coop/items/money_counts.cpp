@@ -21,6 +21,7 @@
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -165,6 +166,24 @@ bool TrySpend(uint8_t slot, const std::wstring& name, const char* way) {
     if (dev::Red("open") || CheatsOpen(slot)) return true;
     SayRefusal(*purse, slot, key, way);
     return false;
+}
+
+size_t TakeOutUncounted(uint8_t slot, std::vector<ue_wrap::save_record::SaveRecord>& records, const char* way) {
+    detail::Purse* const purse = PurseOf(slot);
+    if (!purse || dev::Red("open") || CheatsOpen(slot)) return 0;
+    std::vector<std::wstring> taken;
+    detail::TakeOutPast(*purse, records, taken);
+    const size_t n = taken.size();
+    std::sort(taken.begin(), taken.end());
+    taken.erase(std::unique(taken.begin(), taken.end()), taken.end());
+    for (const std::wstring& name : taken) SayRefusal(*purse, slot, name, way);
+    return n;
+}
+
+void SpendRecords(uint8_t slot, const std::vector<ue_wrap::save_record::SaveRecord>& records, size_t n, const char* way) {
+    std::vector<std::wstring> names;
+    for (size_t i = 0; i < n && i < records.size(); ++i) detail::MoneyNamesOf(records[i], names);
+    for (const std::wstring& name : names) Spend(slot, name, way);
 }
 
 bool Reserve(uint8_t slot, const std::wstring& name, const char* way) {

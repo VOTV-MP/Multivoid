@@ -4,7 +4,7 @@
 
 namespace coop::money_counts::detail {
 
-// Subscribes the judged take of a world prop. Once per process.
+// Subscribes the judged take of a world prop and the accepted births of drop intents. Once per process.
 void InstallSeams();
 
 }  // namespace coop::money_counts::detail
