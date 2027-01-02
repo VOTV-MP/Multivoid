@@ -5,12 +5,14 @@
 //     host prices with its own screen and balance and runs the ATM's withdraw; the ATM throws the bills out in front of it.
 //     Its hints go to the asker, the late "ATM finished" included, as does the refusal sound of an ask the host judged.
 //   * DEPOSIT: agree, destroy, pay. A listed bill used on an ATM stays in hand. The host judges the bill its record of the
-//     asker's hand held as the ask arrived (hold unspent, coop/player/hand_spend) and only agrees; the asker destroys it if
-//     its hand still holds it (coop/player/hand_carry) and says which (AtmAsk Spent). Then the host charges the hold and
-//     runs the ATM's playerUsedOn for the puppet, crediting the agreed price where that pays nothing. One grant per asker;
-//     it ends by the word, the asker's leave, the session's end or a new world.
+//     asker's hand held as the ask arrived (hold unspent, coop/player/hand_spend; a bill it counts for the asker,
+//     coop/items/money_counts) and only agrees, reserving the counted unit; the asker destroys it if its hand still holds it
+//     (coop/player/hand_carry) and says which (AtmAsk Spent). Then the host takes the unit, charges the hold and runs the
+//     ATM's playerUsedOn for the puppet, crediting the agreed price where that pays nothing. A bill kept gives the unit
+//     back. One grant per asker; it ends by the word, the asker's leave, the session's end or a new world.
 // Asks are judged from a bounded queue per asker: world ready (else they wait), player alive, ATM in reach. A refusal is
-// counted and answered. A guest who leaves between destroying its bill and the host hearing of it loses its points.
+// counted and answered. A guest who leaves between destroying its bill and the host hearing of it loses its points, and the
+// host's count then holds that bill.
 // Join: nothing to seed. Host alone: nothing is asked. Game thread.
 
 #pragma once
@@ -28,7 +30,7 @@ namespace coop::atm_intent {
 // The three watches are registered at the first call.
 void Install(coop::net::Session* session);
 
-// Per frame, on the host: each asker's queue served.
+// Per frame: on the host each asker's queue served, on a client a word a send refused sent again.
 void Tick(coop::net::Session& session);
 
 // HOST: a client's ask, its fields checked and queued; its word on a grant taken at once.
@@ -60,6 +62,7 @@ struct Counts {
     uint32_t refusedBusy = 0;      // of those, the ATM was busy
     uint32_t refusedShort = 0;     // of those, the balance was short
     uint32_t refusedList = 0;      // of those, the bill list was not the host's
+    uint32_t refusedUncounted = 0; // of those, the host counted no such bill for the asker
     // EITHER
     uint32_t keptBills = 0;        // an agreement whose bill was not destroyed: said (client), heard (host)
 };

@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"   // IntentTarget: the asker's reach to the ATM
+#include "coop/items/money_counts.h"         // the bill must be one the host counts for the asker
 #include "coop/net/intent_queue.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -71,7 +72,7 @@ Counts g_counts;
 // Why the host refused an ask, or ended one unpaid, counted and said through the tally.
 enum class Why : uint8_t {
     Dead, BadOp, NoAtm, NotAuthorized, NoScreen, NoBill, NoBalance, ListMismatch, CountPast, NoneCounted,
-    Busy, Short, ScreenWrite, PriceTake, VerbNotRun, PaidNothing, QueueFull, StrayWord, NewWorld, PayFailed, Count
+    Busy, Short, ScreenWrite, PriceTake, VerbNotRun, PaidNothing, QueueFull, StrayWord, NewWorld, PayFailed, NotCounted, Count
 };
 const char* WhyName(Why w) {
     switch (w) {
@@ -95,6 +96,7 @@ const char* WhyName(Why w) {
     case Why::StrayWord:     return "a word for no open grant";
     case Why::NewWorld:      return "the world changed under a grant";
     case Why::PayFailed:     return "a destroyed bill could not be paid";
+    case Why::NotCounted:    return "the host counts no such bill for the asker";
     case Why::Count:         break;
     }
     return "?";
@@ -138,6 +140,7 @@ struct PendingBill {
 };
 std::vector<PendingBill> g_pending;
 uint32_t g_nextNonce = 0;
+std::vector<N::AtmAskPayload> g_owedWords;  // CLIENT: the words a send refused, sent again until each goes, oldest first
 
 // The forge arm's red: a withdrawal's bill list is not checked against the host's own.
 bool ListCheckOff() {
@@ -209,13 +212,20 @@ void Locate(void* atm, N::AtmAskPayload& p) {
 
 bool Send(N::Session& s, const N::AtmAskPayload& p) { return s.SendReliableToSlot(0, N::ReliableKind::AtmAsk, &p, sizeof(p)); }
 
-// CLIENT: the word that ends a grant: whether the bill was destroyed here.
+// CLIENT: the word that ends a grant: whether the bill was destroyed here. The host waits on it with the unit it holds back,
+// so one that cannot go now is kept and sent again at the next tick (SendOwedWords), behind any older one.
 void SendWord(N::Session& s, uint32_t nonce, bool destroyed) {
     N::AtmAskPayload p{};
     p.op = static_cast<uint8_t>(N::AtmOp::Spent);
     p.billCount = destroyed ? 1 : 0;
     p.nonce = nonce;
-    if (!Send(s, p)) UE_LOGW("atm_intent: CLIENT the word for grant #%u was not sent", nonce);
+    if (g_owedWords.empty() && Send(s, p)) return;
+    g_owedWords.push_back(p);
+    UE_LOGW("atm_intent: CLIENT the word for grant #%u was not sent -- kept, and sent again", nonce);
+}
+
+void SendOwedWords(N::Session& s) {
+    while (!g_owedWords.empty() && Send(s, g_owedWords.front())) g_owedWords.erase(g_owedWords.begin());
 }
 
 // ---- the client's gates ----
@@ -357,6 +367,8 @@ void Refuse(N::Session& s, uint8_t slot, const N::AtmAskPayload& p, Why why) {
 
 // The asker destroyed the bill: its hold is charged, and the ATM's own deposit runs for the asker's puppet.
 void Pay(uint8_t slot, const Grant& g) {
+    // The bill is destroyed, paid or not, so the reserved unit is gone with it.
+    coop::money_counts::PayReserved(slot, "a bill taken at an ATM");
     if (!SpendOff() && !coop::hand_spend::SpendOf(slot, g.gen, 1)) return Drop(slot, Why::NoBill);
     void* const atm = g.atm.Get();
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
@@ -395,6 +407,8 @@ void Agree(N::Session& s, uint8_t slot, const Asked& a, void* atm) {
     int32_t price = 0;
     if (!A::BillCost(screen, at, price)) return Refuse(s, slot, a.p, Why::NoScreen);
     if (price <= 0) return Refuse(s, slot, a.p, Why::PaidNothing);
+    // One unit of the bill's name is held back for this agreement, until the asker's word says what became of the bill.
+    if (!coop::money_counts::Reserve(slot, a.hand.item, "the ATM")) return Refuse(s, slot, a.p, Why::NotCounted);
     Grant& g = g_slots[slot].grant;
     g.open = true;
     g.nonce = a.p.nonce;
@@ -419,8 +433,12 @@ void OnWord(uint8_t slot, const N::AtmAskPayload& p) {
     if (p.billCount > 1 || !open.open || open.nonce != p.nonce) return Drop(slot, Why::StrayWord);
     const Grant g = open;
     open = Grant{};
-    if (g.world != ue_wrap::world_identity::Generation()) return Drop(slot, Why::NewWorld);
+    if (g.world != ue_wrap::world_identity::Generation()) {
+        coop::money_counts::ReturnReserved(slot, "the world changed under the agreement");
+        return Drop(slot, Why::NewWorld);
+    }
     if (p.billCount == 0) {
+        coop::money_counts::ReturnReserved(slot, "the bill was kept");
         ++g_counts.keptBills;
         UE_LOGI("atm_intent: HOST slot %u kept its bill '%ls' (#%u) -- nothing charged, nothing paid", static_cast<unsigned>(slot),
                 g.item.c_str(), g.nonce);
@@ -491,6 +509,7 @@ bool Execute(N::Session& s, const Asked& a, uint8_t slot) {
         Grant& g = g_slots[slot].grant;
         if (g.open && g.world != ue_wrap::world_identity::Generation()) {
             g = Grant{};
+            coop::money_counts::ReturnReserved(slot, "the world changed under the agreement");
             Drop(slot, Why::NewWorld);
         }
         if (g.open) return false;
@@ -527,8 +546,9 @@ void Install(N::Session* session) {
 }
 
 void Tick(N::Session& session) {
-    if (LaneOff()) return;
-    if (!session.running() || session.role() != N::Role::Host) return;
+    if (LaneOff() || !session.running()) return;
+    if (session.role() == N::Role::Client) return SendOwedWords(session);
+    if (session.role() != N::Role::Host) return;
     for (uint8_t slot = 1; slot < N::kMaxPeers; ++slot) {
         Slot& sl = g_slots[slot];
         sl.queue.Serve(kBudget, N::NowMs, [&](const Asked& a) {
@@ -606,6 +626,7 @@ void OnDisconnect() {
                 g_counts.depositsPaid, g_counts.billsSpent, g_counts.keptBills, g_counts.refused);
     g_counts = Counts{};
     g_pending.clear();
+    g_owedWords.clear();
     g_nextNonce = 0;
     g_tally.Clear();
     for (uint32_t& n : g_refused) n = 0;
@@ -616,6 +637,7 @@ Counts Read() {
     c.refusedBusy = g_refused[static_cast<size_t>(Why::Busy)];
     c.refusedShort = g_refused[static_cast<size_t>(Why::Short)];
     c.refusedList = g_refused[static_cast<size_t>(Why::ListMismatch)];
+    c.refusedUncounted = g_refused[static_cast<size_t>(Why::NotCounted)];
     return c;
 }
 
