@@ -1527,10 +1527,10 @@ enum class ReliableKind : uint16_t {
     // blob on the Default lane (a body past the blob ceiling is logged on the host and not sent). Host-authored: refused
     // at a client from any slot but 0 and dropped on the host; never relayed; not pre-world. See kGarbageBinVersion.
     GarbageBinState = 262,
-    // CLIENT->HOST: a container, or a prop whose break is a blast, that this client authors (it holds it, threw it or
-    // syncs it) took a lethal impact or fire
-    // here, which the client cancelled: op 1, the request; the host breaks its own copy by the same lethal call, so
-    // the spill is the host's. Or the client's hacksaw is about to complete a cut (sawn): op 1 asks the host to make it,
+    // CLIENT->HOST: a prop with a break body of its own (a container, a barrel, a present) that this client authors (it
+    // holds it, threw it or syncs it) took a lethal impact or fire here, which the client cancelled: op 1, the request;
+    // the host breaks its own copy by the same lethal call, so what the break makes is the host's. Or the client's
+    // hacksaw is about to complete a cut (sawn): op 1 asks the host to make it,
     // and the host does the whole completion on its own prop. HOST->the requester alone: op 2, the host's refusal with
     // its reason; op 3, the cut is made, and the client's saw ends it. Never relayed. Late join: none, a break is an act.
     // ContainerBreakPayload.
@@ -3570,8 +3570,8 @@ inline constexpr uint8_t kGarbageBinCanHold = 0x01, kGarbageBinCanCollect = 0x02
 // a prop's own origin lies its size past what the box overlaps: 10 m is far beyond any such place.
 inline constexpr float kGarbageBinPlaceBoundCm = 1000.f;
 
-// A client's break of a container or a blasting prop it authors, or its saw's cut of a prop (ContainerBreakRequest, op 1), and the host's
-// refusal of it (op 2) or its word that the cut is made (op 3).
+// A client's break of a prop it authors that has a break body of its own (a container, a barrel), or its saw's cut of a prop
+// (ContainerBreakRequest, op 1), and the host's refusal of it (op 2) or its word that the cut is made (op 3).
 inline constexpr uint8_t kContainerBreakAsk      = 1;   // CLIENT->HOST: break this container, or make this cut
 inline constexpr uint8_t kContainerBreakRefused  = 2;   // HOST->the requester: not broken or not cut, with a reason
 inline constexpr uint8_t kContainerBreakDone     = 3;   // HOST->the requester: the cut is made (sawn 1, reason 0)
@@ -3583,6 +3583,7 @@ inline constexpr uint8_t kContainerBreakOutOfReach  = 4;   // the container is n
 inline constexpr uint8_t kContainerBreakTooFast     = 5;   // the sender is past its budget, or its queue of requests is full
 inline constexpr uint8_t kContainerBreakNotReady    = 6;   // the sender's world was not ready
 inline constexpr uint8_t kContainerBreakNotTaken    = 7;   // the host's call did not run, or the game does not saw it
+inline constexpr uint8_t kContainerBreakNotBroken   = 8;   // it did not break: the host's copy stands after the call
 struct ContainerBreakPayload {
     WireKey key;       // 32 -- the container's Key, or for a cut the sawn prop's
     uint32_t elementId;   // 4 -- a cut's prop by its element id, 0 when the client holds none; 0 for a hit or a fire

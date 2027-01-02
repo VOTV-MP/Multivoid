@@ -4,6 +4,8 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/kerfur_entity.h"  // IsKerfurPropClass: the kerfurs' props are their lane's
+#include "coop/dev/guest_acts_red.h"       // [dev] the guest's acts drill's red arm
 #include "coop/element/registry.h"   // a cut's prop by its id
 #include "coop/net/intent_bucket.h"   // a sender's budget of breaks, and of replies
 #include "coop/net/net_clock.h"       // NowMs: the budgets' clock
@@ -26,11 +28,12 @@
 
 #include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/obj_keyed_cache.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/world/explosion_source.h"  // BlastsWhenBroken
 
 #include <algorithm>
 #include <atomic>
@@ -121,21 +124,38 @@ void* ImpactOf(void* prop) {
     return comp && R::IsLive(comp) ? comp : nullptr;
 }
 
-// What a hit or a fire of its author breaks on the host: a container, for its spill, a prop whose break is a blast, and a
-// goose plush, for the Rufus it bears.
-bool BreaksOnHost(void* prop) {
-    return ci::IsContainer(prop) || ue_wrap::explosion_source::BlastsWhenBroken(prop) ||
-           R::NameEquals(R::NameOf(R::ClassOf(prop)), L"prop_goose_C");
+// Whether `cls` has a `broken` or a `broken_fire` of its own, not prop_C's empty ones. Asked once per class.
+bool HasOwnBreak(void* cls) {
+    static ue_wrap::ObjKeyedCache<bool, 32> s_asked;
+    if (const bool* known = s_asked.Find(cls)) return *known;
+    bool own = false;
+    for (const wchar_t* name : {L"broken", L"broken_fire"}) {
+        void* declaring = nullptr;
+        if (R::FindDispatchFunction(cls, name, &declaring) && !R::NameEquals(R::NameOf(declaring), L"prop_C")) own = true;
+    }
+    return s_asked.Insert(cls, own);
 }
 
-// The host's own copy breaks by the same lethal call: its `broken` spills, its component destroys it.
-bool Break(void* container, bool fire) {
-    void* comp = ImpactOf(container);
+// What a hit or a fire of its author breaks on the host: a prop with a break body of its own -- a container spills there, a
+// barrel blasts, a goose plush bears its Rufus, and a present rolls its loot from the player of the machine that
+// breaks it, so from the host's state. The kerfurs' props are their own lane's.
+bool BreaksOnHost(void* prop) {
+    if (!ue_wrap::prop::IsDescendantOfProp(prop)) return false;
+    void* const cls = R::ClassOf(prop);
+    return !coop::kerfur_entity::IsKerfurPropClass(cls) && HasOwnBreak(cls);
+}
+
+// The host's own copy breaks by the same lethal call: its `broken` runs, its component destroys it. True when the prop is
+// ending after the call: a component that did not take it down broke nothing.
+bool Break(void* prop, bool fire) {
+    void* comp = ImpactOf(prop);
     void* fn = comp ? R::FindDispatchFunction(R::ClassOf(comp), fire ? L"fireDamage" : L"impactDamage", nullptr) : nullptr;
     ue_wrap::ParamFrame f(fn);
     if (!fn || !f.valid()) return false;
     f.Set<float>(L"damage", kLethal);
-    return ue_wrap::Call(comp, f);
+    ue_wrap::CachedObjRef broken;
+    broken.Set(prop);
+    return ue_wrap::Call(comp, f) && !broken.Alive();
 }
 
 // A cut's reach as the saw measures it: its trace runs from the player's CAMERA to the prop's SURFACE, so the host measures
@@ -213,6 +233,7 @@ const char* ReasonName(uint8_t reason) {
     case coop::net::kContainerBreakTooFast:     return "the sender is past its budget";
     case coop::net::kContainerBreakNotReady:    return "the sender's world is not ready";
     case coop::net::kContainerBreakNotTaken:    return "the host's call did not run, or the game does not saw it";
+    case coop::net::kContainerBreakNotBroken:   return "it did not break";
     default:                                    return "a reason this build does not know";
     }
 }
@@ -346,7 +367,7 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
         Answer(s, slot, key, p, coop::net::kContainerBreakDone, 0);
         return;
     }
-    if (!Break(c, p.fire != 0)) { Refuse(s, slot, key, p, coop::net::kContainerBreakNotTaken); return; }
+    if (!Break(c, p.fire != 0)) { Refuse(s, slot, key, p, coop::net::kContainerBreakNotBroken); return; }
     {
         ++g_broken;
         UE_LOGI("container_break: slot %d broke '%ls' -- the host's copy breaks (%s, #%u)", slot, key.c_str(),
@@ -409,7 +430,9 @@ bool RequestFromClient(void* owner, bool fire) {
     // The drill's red: the hit runs on this copy and asks the host nothing.
     static const bool s_breakOff = coop::config::ResolveFlag(coop::config_registry::rows::break_request_off);
     if (s_breakOff) return false;
-    if (!owner || !R::IsLive(owner) || !BreaksOnHost(owner)) return false;
+    // [dev] the guest's acts drill's red arm: this client asks for a container only.
+    if (!owner || !R::IsLive(owner) || !(coop::dev::guest_acts_red::Is("break") ? ci::IsContainer(owner) : BreaksOnHost(owner)))
+        return false;
     const std::wstring key = KeyOf(owner);
     if (key.empty()) return false;
     Payload p{};
@@ -494,7 +517,7 @@ void OnMessage(coop::net::Session& s, int senderSlot, const void* payload, size_
         return;
     }
     const bool refusal = p.op == coop::net::kContainerBreakRefused && p.reason >= coop::net::kContainerBreakNotFound &&
-                         p.reason <= coop::net::kContainerBreakNotTaken;
+                         p.reason <= coop::net::kContainerBreakNotBroken;
     const bool done = p.op == coop::net::kContainerBreakDone && p.reason == 0 && p.sawn == 1 && p.fire == 0;
     if (senderSlot != 0 || !(refusal || done)) {
         Drop("the host's word is a refusal with a known reason or a cut made", senderSlot);

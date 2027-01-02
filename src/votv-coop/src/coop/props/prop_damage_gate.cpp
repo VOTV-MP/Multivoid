@@ -60,6 +60,7 @@ bool Strict() {
 unsigned long long                g_cancelled[kRows] = {};
 unsigned long long                g_held[kRows] = {};   // lethal calls cancelled while a grant is awaited
 unsigned long long                g_replayed = 0;
+unsigned long long                g_whole = 0;   // authored calls that were not lethal, so ran here
 unsigned long long                g_plantCancelled = 0;   // the cancelled calls, either verb, whose owner was a plant
 ue_wrap::ObjKeyedCache<bool, 24>  g_said[kRows];   // the owner classes whose first cancelled call has been said
 ue_wrap::ObjKeyedCache<bool, 24>  g_heldSaid[kRows];
@@ -76,11 +77,14 @@ const uint8_t* ParamBytes(const sg::Call& c, int32_t offset) {
     return out ? out : c.locals + offset;
 }
 
-// Where the component keeps its health and the resistance its damage is divided by (damageData's inner member).
+// Where the component keeps its health, the resistance its damage is divided by (damageData's inner member) and its
+// `unbreakable` switch.
 struct CompOffsets {
     int32_t health = -1;
     int32_t damageData = -1;
     int32_t resistance = -1;
+    int32_t unbreakable = -1;
+    uint8_t unbreakableMask = 0;
     bool    resolved = false;
 };
 
@@ -93,19 +97,22 @@ const CompOffsets& OffsetsOf(void* comp) {
     o.damageData = R::FindPropertyOffset(cls, L"damageData");
     void* st = R::PropertyInnerStruct(cls, L"damageData");
     o.resistance = st ? R::FindPropertyOffsetByPrefix(st, L"damageResistance_") : -1;
+    if (!R::FindBoolProperty(cls, L"unbreakable", o.unbreakable, o.unbreakableMask)) o.unbreakable = -1;
     o.resolved = true;
-    if (o.health < 0 || o.damageData < 0 || o.resistance < 0)
-        UE_LOGE("prop_damage_gate: the component's health (%d) or damageData.damageResistance (%d+%d) did not resolve -- "
-                "a lethal call on a prop awaiting its grant runs", o.health, o.damageData, o.resistance);
+    if (o.health < 0 || o.damageData < 0 || o.resistance < 0 || o.unbreakable < 0)
+        UE_LOGE("prop_damage_gate: the component's health (%d), damageData.damageResistance (%d+%d) or unbreakable (%d) did "
+                "not resolve -- a lethal call on a prop awaiting its grant runs", o.health, o.damageData, o.resistance,
+                o.unbreakable);
     return o;
 }
 
 // Whether this call would bring the component's health to zero or below, by the component's own arithmetic: an impact
-// is gated on damage / resistance > 1 and takes that quotient from the health; a fire takes the damage itself. A
-// resistance of 0 is lethal, as the division makes it. False when the figures cannot be read.
+// is gated on damage / resistance > 1 and takes that quotient from the health, and an `unbreakable` component takes none;
+// a fire takes the damage itself, `unbreakable` or not. A resistance of 0 is lethal, as the division makes it. A component
+// already out of health breaks no more. False when the figures cannot be read.
 bool Lethal(Row row, const sg::Call& c) {
     const CompOffsets& o = OffsetsOf(c.object);
-    if (o.health < 0 || o.damageData < 0 || o.resistance < 0) return false;
+    if (o.health < 0 || o.damageData < 0 || o.resistance < 0 || o.unbreakable < 0) return false;
     float damage = 0.f;
     const uint8_t* d = ParamBytes(c, g_damageOff[row].Of(c.function));
     if (!d) return false;
@@ -114,7 +121,9 @@ bool Lethal(Row row, const sg::Call& c) {
     float health = 0.f, resistance = 0.f;
     std::memcpy(&health, base + o.health, sizeof(health));
     std::memcpy(&resistance, base + o.damageData + o.resistance, sizeof(resistance));
+    if (!(health > 0.f)) return false;
     if (row == kFire) return health - damage <= 0.f;
+    if (base[o.unbreakable] & o.unbreakableMask) return false;
     const float taken = damage / resistance;
     return taken > 1.f && health - taken <= 0.f;
 }
@@ -176,11 +185,13 @@ sg::Verdict Judge(Row row, const sg::Call& c) {
     if (isProp && !Strict() && AuthoredHere(owner)) {
         // A non-lethal call runs; a lethal one waits for the grant, since a break before it would delete the host's
         // prop even when the host refuses the election.
-        if (AuthoredByPendingSeqOnly(owner) && Lethal(row, c)) return HoldLethal(row, c, owner);
-        // A container, a prop that blasts and a goose plush break on the host, whose spill, blast or births count
-        // (coop/props/container_break).
-        if (Lethal(row, c) && coop::props::container_break::RequestFromClient(owner, row == kFire))
-            return sg::Verdict::Cancel;
+        if (!Lethal(row, c)) {
+            ++g_whole;
+            return sg::Verdict::Run;
+        }
+        if (AuthoredByPendingSeqOnly(owner)) return HoldLethal(row, c, owner);
+        // A prop with a break body of its own breaks on the host, whose spill or blast counts (coop/props/container_break).
+        if (coop::props::container_break::RequestFromClient(owner, row == kFire)) return sg::Verdict::Cancel;
         return sg::Verdict::Run;
     }
 
@@ -236,7 +247,7 @@ void ReplayAtGrant(void* actor) {
     ue_wrap::Call(comp, f);
 }
 
-Counts GetCounts() { return Counts{g_cancelled[kImpact], g_cancelled[kFire], g_plantCancelled}; }
+Counts GetCounts() { return Counts{g_cancelled[kImpact], g_cancelled[kFire], g_plantCancelled, g_whole}; }
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
@@ -263,6 +274,7 @@ void OnDisconnect() {
                 "while a grant was awaited this session", g_held[kImpact], g_replayed, g_held[kFire]);
     g_replayed = 0;
     g_plantCancelled = 0;
+    g_whole = 0;
     for (int i = 0; i < kRows; ++i) {
         g_cancelled[i] = 0;
         g_held[i] = 0;

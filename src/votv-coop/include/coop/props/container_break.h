@@ -1,13 +1,13 @@
 // coop/props/container_break.h -- what a client breaks, or saws, is judged by the host.
 //
-// A container's `broken` spills what it holds, then its physicsImpact component destroys it. A client's copy breaks only
-// when the client authors it, and its spill would be its own births, which never reach the host, while its destroy does.
-// So the damage gate (coop/props/prop_damage_gate) cancels a lethal impact or fire on a container the client authors and
-// hands it here: the host breaks its own copy by the same lethal call, when the sender authors the container (a row of its
-// own stands on it, or its held-pose stream moves it) and it is in reach of the sender's body (with a row of its own, as
-// far as a syncer may stand, coop/props/prop_syncer_host); each sender has a budget and a queue of its own.
-// A prop whose break is a blast (ue_wrap/world/explosion_source, BlastsWhenBroken) goes the same way, a client's own blast
-// being dissolved, and so does a goose plush (prop_goose_C), for the hundred Rufus it bears: the host's, for every player.
+// A prop with a `broken` or `broken_fire` of its own makes something when it breaks (a container spills, a barrel
+// blasts, a goose plush bears a hundred Rufus), then its physicsImpact component destroys it. A client's copy breaks
+// only when the client authors it, and what its body makes would be its own births, which never reach the host, while
+// its destroy does. So the damage gate (coop/props/prop_damage_gate) cancels a lethal impact or fire on such a prop the
+// client authors and hands it here: the host breaks its own copy by the same lethal call, when the sender authors it (a
+// row of its own stands on it, or its held-pose stream moves it) and it is in reach of the sender's body (with a row of
+// its own, as far as a syncer may stand, coop/props/prop_syncer_host); each sender has a budget and a queue of its own.
+// A host copy that did not go with the call is answered as not broken.
 // A hacksaw's cut (coop/props/hacksaw_cut) is asked before it completes, and the host makes it: with the asker alive, a saw
 // in its applied hand and the prop there, within the saw's reach, the host does the whole completion on its own prop
 // (coop/props/saw_cut_host) and answers Done (op 3) to the sender alone, whose saw then ends its cut. A refusal (op 2)
@@ -40,8 +40,8 @@ bool Authors(void* prop, int slot);
 // stand when a row of the slot's own stands on the prop, however far it flew, else a throw's carry of the hand. Game thread.
 float BreakReach(void* prop, int slot);
 
-// CLIENT: whether `owner` is a container, a blasting prop or a goose plush this lane breaks on the host; when it is, the request is
-// queued and the caller cancels the local call. `fire` names a fireDamage. Game thread.
+// CLIENT: whether `owner` is a prop with a break body of its own, which this lane breaks on the host; when it is, the
+// request is queued and the caller cancels the local call. `fire` names a fireDamage. Game thread.
 bool RequestFromClient(void* owner, bool fire);
 
 // CLIENT, from the saw's tick: the cut of the prop keyed `propKey` is asked of the host (the request waits in the

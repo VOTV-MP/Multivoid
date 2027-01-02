@@ -69,17 +69,6 @@ Kind KindOfClass(void* cls) {
     return Kind::None;
 }
 
-bool BlastsWhenBroken(void* actor) {
-    UE_ASSERT_GAME_THREAD("explosion_source::BlastsWhenBroken");
-    static constexpr const wchar_t* kNames[] = {L"prop_bombBarrel_C", L"prop_gascan_C",         L"prop_bombBottle_C",
-                                                L"prop_balloon_h_C",  L"prop_crystal_explode_C", L"prop_drive_explosive_C"};
-    void* cls = actor ? reflection::ClassOf(actor) : nullptr;
-    for (int hops = 0; hops < 16 && cls; ++hops, cls = reflection::SuperStructOf(cls))
-        for (const wchar_t* name : kNames)
-            if (reflection::NameEquals(reflection::NameOf(cls), name)) return true;
-    return false;
-}
-
 void Resolve() {
     UE_ASSERT_GAME_THREAD("explosion_source::Resolve");
     Sync();

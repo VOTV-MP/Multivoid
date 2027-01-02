@@ -45,12 +45,13 @@ void ReplayAtGrant(void* actor);
 // Cache the session; a client takes the two watches (once per process). Called each time the install fanout runs.
 void Install(coop::net::Session* session);
 
-// The calls cancelled this session: by verb, and of both verbs those whose owner was a plant. Read-only, for drills. Game
-// thread.
+// The calls cancelled this session: by verb, and of both verbs those whose owner was a plant; and `whole`, the calls on a
+// prop this client authors that ran here because they were not lethal. Read-only, for drills. Game thread.
 struct Counts {
     unsigned long long impact = 0;
     unsigned long long fire = 0;
     unsigned long long plant = 0;
+    unsigned long long whole = 0;
 };
 Counts GetCounts();
 
