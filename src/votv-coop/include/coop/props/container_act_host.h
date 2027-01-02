@@ -66,8 +66,9 @@ enum class Tally : uint8_t { TargetGone, BadCommit, GrantUnsent, QueueFullUnread
                              LateDoneLost, PutNoName, PutClassUnresolved, PutNotProp, PutBadLeaf, PutFiltered, PutIntoMailbox,
                              PutRowRefuses, PutUnknownName, PutDoneLost, OwedLost, TakeArmed, PutOverlapFiled,
                              PutOverlapUnarmed, PutOverlapReach, PutOverlapUnread, PutOverlapHeld, PutOverlapFit,
-                             PutOverlapGate, PutOverlapGap, PutOverlapWaitDropped, PutOverlapLeft, PutOverlapLatchEvicted, kCount };
-const char* TallyName(Tally t);   // "target_gone" ... "put_overlap_latch_evicted"; "" past kCount
+                             PutOverlapGate, PutOverlapGap, PutOverlapWaitDropped, PutOverlapLeft, PutOverlapLatchEvicted,
+                             PutUncounted, kCount };
+const char* TallyName(Tally t);   // "target_gone" ... "put_uncounted"; "" past kCount
 
 // The host's judge of a world prop a client drives into a container's box (container_act_host_overlap.cpp): a PRE and a POST
 // on prop_container_C::putObjectIn_overlap, registered by container_act_put's watch table on both roles and acting on the
@@ -123,13 +124,15 @@ struct PutInputs {
     bool infinite = false;
     bool volumeRead = true, volumeKnown = true;
     float maxVol = 0.f, currVol = 0.f, volume = 0.f;
+    bool uncounted = false;                   // a guest's ask alone: a money item the host counts none of for the sender
 };
 
 // Order: !worldReady -> Wait; holdsWait -> Wait; reach NoBody -> Wait; container Gone -> Gone; NotReady -> Wait;
 // Unreachable -> Reach; !termsRead -> Wait; locked -> Locked; slowed -> Lapsed; !nameOk, !classResolved, !propClass, !leafOk
 // -> Refused; !filterRead -> Wait; filterHolds -> Refused; mailboxContainer -> Refused; !rowRead -> Wait; rowRefuses
 // -> Refused; !volumeRead -> Wait; !volumeKnown -> Refused (the name is not in the game's table, whatever the
-// container); countAtCap, bytesOver -> NoSpace; unless infinite: currVol + volume > maxVol -> NoSpace; else Grant.
+// container); countAtCap, bytesOver -> NoSpace; unless infinite: currVol + volume > maxVol -> NoSpace; uncounted
+// -> Refused; else Grant.
 // `refusal`, when given, gets the tally term of a Refused
 // verdict, and Tally::kCount for any other.
 Verdict DecidePut(const PutInputs& in, Tally* refusal = nullptr);

@@ -37,6 +37,11 @@ coop::net::ContainerActReplyPayload ReplyOf(internal::Verdict v, uint16_t id);
 void ReadPutInputs(uint8_t slot, uint32_t eid, const ue_wrap::save_record::SaveRecord& record, bool slowable,
                    internal::PutInputs& p);
 
+// A guest's ask of a put: its terms read and judged, then, where they all pass, whether the host counts a money item of the
+// record's name for it (coop/items/money_counts). The world put shares the terms above, not this one.
+internal::Verdict JudgeAskedPut(coop::net::Session& session, uint8_t slot, const container_act_wire::Request& q,
+                                internal::PutInputs& pin, Tally& refusal);
+
 // A put's grant: room is reserved for the asked record and nothing is written. Empty when the grant stands.
 std::optional<coop::net::Served> GrantPut(uint8_t slot, const container_act_wire::Request& q);
 

@@ -420,12 +420,8 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& item) {
 
     Tally refusal = Tally::kCount;
     internal::Verdict v = internal::Verdict::WrongFamily;
-    if (put) {
-        ReadPutInputs(slot, q.eid, q.record, /*slowable=*/true, pin);
-        v = internal::DecidePut(pin, &refusal);
-    } else {
-        v = internal::Decide(in);
-    }
+    if (put) v = JudgeAskedPut(*g_session, slot, q, pin, refusal);
+    else     v = internal::Decide(in);
     if (v == internal::Verdict::Wait) {
         item.nextJudgeMs = coop::net::NowMs() + kPutRejudgeMs;
         return WaitOrEnd(slot, item, put ? internal::PutWaitCause(pin) : WaitCause(in));
@@ -746,7 +742,8 @@ const char* TallyName(Tally t) {
                                          "put_into_mailbox", "put_row_refuses", "put_unknown_name", "put_done_lost",
                                          "owed_lost", "take_armed", "put_overlap_filed", "put_overlap_unarmed",
                                          "put_overlap_reach", "put_overlap_unread", "put_overlap_held", "put_overlap_fit",
-                                         "put_overlap_gate", "put_overlap_gap", "put_overlap_wait_dropped", "put_overlap_left", "put_overlap_latch_evicted"};
+                                         "put_overlap_gate", "put_overlap_gap", "put_overlap_wait_dropped", "put_overlap_left",
+                                         "put_overlap_latch_evicted", "put_uncounted"};
     static_assert(std::size(kNames) == static_cast<size_t>(Tally::kCount), "a name for every tally");
     return t < Tally::kCount ? kNames[static_cast<int>(t)] : "";
 }

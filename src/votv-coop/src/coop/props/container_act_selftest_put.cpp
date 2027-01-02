@@ -294,6 +294,10 @@ void RunPutSelftest(Checks& check) {
         check(H::DecidePut(p, &why) == H::Verdict::Refused && why == Tally::PutRowRefuses,
               "put: a row that is not collectable or heavy is refused, counted put_row_refuses");
         p = putReady();
+        p.uncounted = true;
+        check(H::DecidePut(p, &why) == H::Verdict::Refused && why == Tally::PutUncounted,
+              "put: a money item the host counts none of is refused, counted put_uncounted");
+        p = putReady();
         p.countAtCap = true;
         check(H::DecidePut(p, &why) == H::Verdict::NoSpace && why == Tally::kCount, "put: the record cap is NoSpace");
         p = putReady();

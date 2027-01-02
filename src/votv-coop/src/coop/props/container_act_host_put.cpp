@@ -8,6 +8,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
+#include "coop/items/money_counts.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
@@ -17,6 +18,7 @@
 #include "coop/props/container_record_edit.h"
 #include "coop/props/container_slice_wire.h"
 #include "coop/props/record_feeder.h"
+#include "coop/requester_feedback/requester_feedback.h"
 
 #include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/actors/floppy_disc.h"
@@ -162,6 +164,20 @@ void ReadPutInputs(uint8_t slot, uint32_t eid, const SR::SaveRecord& record, boo
     }
 }
 
+internal::Verdict JudgeAskedPut(coop::net::Session& session, uint8_t slot, const caw::Request& q, internal::PutInputs& pin,
+                                Tally& refusal) {
+    ReadPutInputs(slot, q.eid, q.record, /*slowable=*/true, pin);
+    const internal::Verdict v = internal::DecidePut(pin, &refusal);
+    std::wstring name;
+    // The count is asked only when every other term passes, so a head that waits says nothing.
+    if (v != internal::Verdict::Grant || !SR::RecordName(q.record, name) ||
+        !coop::money_counts::Refuses(slot, name, "a put into a container"))
+        return v;
+    pin.uncounted = true;
+    coop::requester_feedback::Deny(session, slot);
+    return internal::DecidePut(pin, &refusal);
+}
+
 // A put's grant: room is reserved for the asked record and nothing is written. MTA reserves the seat at the request and
 // confirms it later (CGame.cpp:3152-3153, 3373-3417); the confirm here is the commit, which carries the record.
 std::optional<coop::net::Served> GrantPut(uint8_t slot, const caw::Request& q) {
@@ -211,6 +227,13 @@ void SendTruthNow(uint8_t slot, uint32_t eid) { coop::props::container_contents_
 
 namespace {
 
+// The guest's done put: the item has left its keeping, so it leaves the count too (coop/items/money_counts), whatever the
+// insert comes to.
+void SpendPut(uint8_t slot, const SR::SaveRecord& record) {
+    std::wstring name;
+    if (SR::RecordName(record, name)) coop::money_counts::Spend(slot, name, "a put into a container");
+}
+
 enum class DoneCheck : uint8_t { Insert, NoRoom, Gone, NotReady };
 // What a done (timely or late) finds on the live container, after its size was bounded by the asked one (MTA bounds a
 // client-set value at the store, CGame.cpp:2731-2736, 2743-2753): the caps and the filter are read again, since the
@@ -246,6 +269,7 @@ DoneCheck CheckPutDone(uint32_t eid, const SR::SaveRecord& committed, bool other
 // A timely done, re-checked on the live container and inserted where the client's container stored it, neutered as a
 // record off the wire. A done the re-check refuses is lost, named, and the host's truth goes back to its sender.
 void PlaceTimelyDone(cas::Hold h, const caw::Commit& c) {
+    SpendPut(h.slot, c.record);
     const char* why = "";
     const DoneCheck check = CheckPutDone(h.eid, c.record, /*otherHolds=*/false, why);
     if (check == DoneCheck::NotReady)
@@ -304,6 +328,7 @@ bool LateCommit(uint8_t slot, const caw::Commit& c) {
         SendTruthNow(slot, c.eid);
         return true;
     }
+    SpendPut(slot, c.record);
     const char* why = "";
     const DoneCheck check = CheckPutDone(c.eid, c.record, cas::Live().HoldOn(c.eid), why);
     if (check == DoneCheck::NotReady)
@@ -368,6 +393,7 @@ Verdict DecidePut(const PutInputs& in, Tally* refusal) {
     if (!in.volumeKnown) { why = Tally::PutUnknownName; return Verdict::Refused; }
     if (in.countAtCap || in.bytesOver) return Verdict::NoSpace;
     if (!in.infinite && in.currVol + in.volume > in.maxVol) return Verdict::NoSpace;
+    if (in.uncounted) { why = Tally::PutUncounted; return Verdict::Refused; }
     return Verdict::Grant;
 }
 
