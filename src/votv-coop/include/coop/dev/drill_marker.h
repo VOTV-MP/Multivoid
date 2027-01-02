@@ -105,6 +105,7 @@ enum class Tag : uint16_t {
     kStoryTrigger = 95,  // the story triggers' drill: the host's word (top byte) sent behind each cue it caused
     kSkullzone = 96,     // the skull ritual's drill: the host's word (top byte) behind each cue it caused
     kWorldSpeed = 97,    // the world speed drill: the host's word (top byte) sent behind each speed or press it means
+    kGuestActs = 98,    // the guest's acts drill: a word in the top byte, an element id, a count or a reason below it
     kLocker = 106,        // the lockers drill: the host's round marks behind its cues, the guest's step words
     kDropper = 107,       // the saucer drill: the host's mark behind what a returning guest is told
     kMadness = 108,       // the combat event's drill: the host's mark behind a guest's shots, and the guest's back

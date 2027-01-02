@@ -201,6 +201,7 @@
 #include "coop/dev/chair_drill.h"   // [dev] players on one sofa
 #include "coop/dev/hole_drill.h"   // [dev] the Hole Repair's drill
 #include "coop/dev/ride_drill.h"   // [dev] a prop a player rides or its physgun holds
+#include "coop/dev/guest_acts_drill.h"   // [dev] what a guest takes, breaks, plants and unhooks is done by the host
 #include "coop/dev/soltomia_drill.h"   // [dev] the garage Soltomia on every machine: show, join
 #include "coop/dev/printer_drill.h"   // [dev] a 3D print is the host's job and every peer draws it: host-print, client-print, stand-in, join-mid
 #include "coop/dev/printer_model_drill.h"  // [dev] a printer model the guest lacks crosses, shows and is refused when broken
@@ -542,6 +543,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::goose_drill::Tick(&session);  // [dev] the goose drill (a latched bool read when off)
     coop::dev::break_blast_drill::Tick(&session);  // [dev] the break blast drill (a latched bool read when off)
     coop::dev::dropper_drill::Tick(&session);  // [dev] the horde's saucer drill (a latched read when off)
+    coop::dev::guest_acts_drill::Tick(&session);  // [dev] the guest's acts drill (a latched bool read when off)
     coop::dev::charger_drill::Tick(&session);  // [dev] the battery charger drill (a latched bool read when off)
     coop::dev::ask_stuck_drill::Tick(&session);  // [dev] the ask-stuck drill (a latched read when off)
     coop::dev::atv_wash_drill::Tick(&session);  // [dev] the ATV wash drill (a latched row read when off)

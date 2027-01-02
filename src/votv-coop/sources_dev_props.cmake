@@ -32,6 +32,11 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/open_container_drill.cpp
     src/coop/dev/guest_act_sound_drill.cpp
     src/coop/dev/guest_acts_red.cpp
+    src/coop/dev/guest_acts_drill.cpp
+    src/coop/dev/guest_acts_drill_sack.cpp
+    src/coop/dev/guest_acts_drill_break.cpp
+    src/coop/dev/guest_acts_drill_hole.cpp
+    src/coop/dev/guest_acts_drill_drive.cpp
     src/coop/dev/sound_drill.cpp
     src/coop/dev/sound_drill_acts.cpp
 # votv-coop/sources_dev_props.cmake -- the drills of the ported prop_act families and of single props (src/coop/dev/). One per

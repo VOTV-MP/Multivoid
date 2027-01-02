@@ -59,6 +59,9 @@ public:
     // Turn the camera only to poses whose line strikes the prop, five at most, in place of the whole fan. A prop hidden from
     // here fails with NoAim at once and the view stays where it was.
     void BySight() { bySight_ = true; }
+    // The aim counts only on this component of the prop: a box's slots answer the player's look with a verb of their own, and
+    // the use key then takes what lies in the slot and not the box.
+    void OnlyOn(void* component) { only_.Set(component); }
     // Hold at the aim: once the trace takes the prop, Tick keeps answering Working without running the chain
     // until Fire. A race aims both peers first and fires them at one instant.
     void HoldAtAim() { holdAtAim_ = true; }
@@ -81,6 +84,7 @@ private:
     ue_wrap::CachedObjRef player_;
     ue_wrap::CachedObjRef prop_;
     ue_wrap::CachedObjRef body_;   // the prop's own body, when the caller names it
+    ue_wrap::CachedObjRef only_;   // the one component the aim may strike, when the caller names it
     int pass_ = 0;                 // with a body: 0 aims at the actor's location, 1 at the body's bounds centre
     int ticks_ = 0;
     int poses_ = 0;

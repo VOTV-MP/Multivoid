@@ -127,6 +127,7 @@
 #include "coop/dev/break_blast_drill.h"  // [dev] a guest breaks props that blast
 #include "coop/dev/dropper_drill.h"  // [dev] the horde's saucer helps every player
 #include "coop/dev/goose_drill.h"  // [dev] a guest breaks a goose plush
+#include "coop/dev/guest_acts_drill.h"  // [dev] what a guest takes, breaks, plants and unhooks is done by the host
 #include "coop/dev/charger_drill.h"  // [dev] one battery charger for two players
 #include "coop/dev/ask_stuck_drill.h"  // [dev] which held cause leaves a guest's takes unanswered
 #include "coop/dev/snowman_drill.h"  // [dev] a snowman is one for the host and its guest
@@ -330,6 +331,7 @@ void EndSession() {
     coop::dev::goose_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::break_blast_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::dropper_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::guest_acts_drill::OnDisconnect();  // [dev] every part back to its first step
     coop::dev::charger_drill::OnDisconnect();  // [dev] back to the first step, unless the host's session lives on
     coop::dev::ask_stuck_drill::OnDisconnect();  // [dev] every held cause is let go, back to the first step
     coop::dev::snowman_drill::OnDisconnect();  // [dev] the guest's step is dropped with its session

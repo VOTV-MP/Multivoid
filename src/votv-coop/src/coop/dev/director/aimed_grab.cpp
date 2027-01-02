@@ -168,7 +168,8 @@ GrabState AimedGrab::Tick() {
     }
     ++ticks_;
     if (!aimed_) {
-        if (E::ReadMainPlayerHitActor(player) == prop) {
+        void* const only = only_.Get();
+        if (E::ReadMainPlayerHitActor(player) == prop && (!only || E::ReadMainPlayerHitComponent(player) == only)) {
             aimed_ = true;
             return GrabState::Working;
         }
