@@ -1,19 +1,16 @@
 // coop/dev/vending_drill.h -- [dev] a vending machine's coins, buys and stock are the host's, a family of prop_act
-// (coop/props/prop_act_vending) (`[dev] vending_drill=coin|buy|join|refused|recordgate|staged` on both peers;
-// VOTVCOOP_VENDING_DRILL). The host spawns a machine, powers it, writes one item's stock and price and spawns a pmoney_c_1 coin;
-// the client's director walks it to the coin, its player takes it by its own pickup (so the host counts it) and it uses it on the
-// machine's mirror. staged -- the hand is given a coin the host never saw: refused as not counted. Each arm says
-// `rig: VERDICT vending ...` where the host's answer is applied (its state comes ahead of it on the one ordered lane):
-//   coin -- the grant destroys the asked coin and the copy's balance is the host's (red vending_grant_off: the host answers the coin
-//   as refused, the coin stays in hand, FAIL). buy -- stock and balance each fall by one buy (red prop_act_state_off on the host: the
-//   copy shows neither, FAIL). coin and buy also say FAIL when the host's count of the coin did not fall by one with the payment.
-//   refused -- a held item named pmoney_c_16, a name the machine does not know, is refused by its own
-//   verb and stays in hand, PASS only on that reason (red vending_keep_off). join -- after the rig's rejoin the host changes a machine
-//   the level places after the joiner's world is cut, and the joiner's copy shows the change once the state snapshot lands (red
-//   prop_act_snapshot_off on the host: the copy keeps the save's numbers, FAIL). recordgate -- the client forges a record of its copy
-//   with a balance and a price of 999 and the host's record gate refuses it (red vending_record_gate_off: the forged price lands, FAIL;
-//   the balance is the state kind's, which the host keeps either way).
-// A bound only says INVALID, as does a fixture the first run measures and finds missing.
+// (coop/props/prop_act_vending). vending_drill=<arm> on both peers. The host stands a powered machine with one item's stock and
+// price, and a pmoney_c_1 coin; slot 1 walks to the coin, takes it by its own pickup, so the host counts it, and uses it on its
+// copy of the machine. Each arm says `rig: VERDICT vending` where the host's answer is applied; a bound says INVALID only.
+//   coin        the grant destroys the coin and the copy's balance is the host's (red vending_grant_off: the coin stays).
+//   buy         stock and balance each fall by one buy (red prop_act_state_off on the host: the copy shows neither). In coin and
+//               buy the host's count of the coin falls by one with the payment.
+//   staged      a coin the host never saw is refused as not counted.
+//   refused     pmoney_c_16, a name the machine does not know, is refused by its own verb and stays in hand (red vending_keep_off).
+//   join        after the rig's rejoin the host changes a machine the level places, once the joiner's world is cut: the joiner's
+//               copy shows it when the state snapshot lands (red prop_act_snapshot_off on the host).
+//   recordgate  a record the client forges of its copy, balance and price 999, is refused by the host's record gate (red
+//               vending_record_gate_off: the price lands; the balance is the state kind's, the host's either way).
 
 #pragma once
 

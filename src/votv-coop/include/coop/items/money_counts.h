@@ -1,22 +1,14 @@
 // coop/items/money_counts.h -- how many money items the host counts for each player, by item name (`pmoney_*`).
 //
-// A guest's money items stay in its own game's bag and hand. The host keeps its own count per player GUID and per name: what its
-// own records and actors saw the player take adds to it, and what the player gives up through the host (an ATM, a vending
-// machine, a drop, a put into a container) is taken from it. What is not in the count does not pay and does not enter the host's
-// world. Keys play no part: a name is a denomination, and one unit of a name is as good as another.
-//
-// Precedent: Source's server owns the count (basecombatcharacter.cpp:3000), and MTA's server owns what it gave.
+// A guest's money items stay in its own game's bag and hand. The host keeps a count per player GUID and name: what its own
+// records and actors saw the player take adds to it, what the player gives up through the host (an ATM, a vending machine, a
+// drop, a put into a container) is taken from it, and what is not in it neither pays nor enters the host's world. Keys play no
+// part: one unit of a name is as good as another. Precedent: Source's server owns the count (basecombatcharacter.cpp:3000).
 //
 // The count stands beside the player's stored profile (player_profile_store::SetMoney), so a restart of the host reads the
-// host's number. Residual: a profile file from a build before the count, or one restored by hand, counts what it says once.
-//
-// Lifetime: a count is kept across a player's leave and the session's end, and ends at the world's change. A unit agreed to an
-// ATM is reserved until the ATM says what became of the bill; a leave and a session's end give it back.
-//
-// Host, game thread, no tick. Off the host, for the host's own seat and for a seat with no GUID a call does nothing and a
-// question answers that nothing is refused. A player the host's rule lets use the spawn menu or the cheat tools is not refused
-// a way that rule opens (a drop, a dropped container's contents, an item it holds announced, a put); its count goes down to
-// zero and no further.
+// host's number; a profile file without one counts its own records once. It is kept across a leave and the session's end, and
+// ends at the world's change. Host, game thread, no tick: off the host, for its own seat and for a seat with no GUID a call
+// does nothing and a question refuses nothing.
 
 #pragma once
 
@@ -53,7 +45,9 @@ void SeedFromProfile(uint8_t slot, const std::string& guid, const std::optional<
 
 // ---- what goes out ----
 
-// Asked before a way the host's cheat rule opens: true, and said once for this ask, when the player has no free unit.
+// Asked before a way the host's cheat rule opens (a drop, a dropped container's contents, an item it holds announced, a put):
+// true, and said once for this ask, when the player has no free unit. A player the rule lets is not refused; its count goes
+// down to zero and no further.
 bool Refuses(uint8_t slot, const std::wstring& name, const char* way);
 // The same question of a way that rule does not open (a vending machine's coin).
 bool Holds(uint8_t slot, const std::wstring& name, const char* way);

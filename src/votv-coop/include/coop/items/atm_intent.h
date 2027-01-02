@@ -1,18 +1,14 @@
-// coop/items/atm_intent.h -- a client's ATM use, run on the host. A client's own withdrawal (ue_wrap/devices/atm.h) took
-// the points off its mirror only, the host's next balance row put them back, and its bills were real: free points. Both
-// verbs are asked of the host (AtmAsk, the ATM named by where it stands).
-//   * WITHDRAW: the ATM's withdraw and the screen's debit (lib_C::addPoints from ui_atm_C) are cancelled on a client; the
-//     host prices with its own screen and balance and runs the ATM's withdraw; the ATM throws the bills out in front of it.
-//     Its hints go to the asker, the late "ATM finished" included, as does the refusal sound of an ask the host judged.
-//   * DEPOSIT: agree, destroy, pay. A listed bill used on an ATM stays in hand. The host judges the bill its record of the
-//     asker's hand held as the ask arrived (hold unspent, coop/player/hand_spend; a bill it counts for the asker,
-//     coop/items/money_counts) and only agrees, reserving the counted unit; the asker destroys it if its hand still holds it
-//     (coop/player/hand_carry) and says which (AtmAsk Spent). Then the host takes the unit, charges the hold and runs the
-//     ATM's playerUsedOn for the puppet, crediting the agreed price where that pays nothing. A bill kept gives the unit
-//     back. One grant per asker; it ends by the word, the asker's leave, the session's end or a new world.
-// Asks are judged from a bounded queue per asker: world ready (else they wait), player alive, ATM in reach. A refusal is
-// counted and answered. A guest who leaves between destroying its bill and the host hearing of it loses its points, and the
-// host's count then holds that bill.
+// coop/items/atm_intent.h -- a client's ATM use, run on the host (AtmAsk, the ATM named by where it stands).
+//   * WITHDRAW: the ATM's withdraw and the screen's debit (lib_C::addPoints from ui_atm_C) are cancelled on a client; the host
+//     prices with its own screen and balance and runs the ATM's withdraw, whose bills come out in front of it. Its hints, the
+//     late "ATM finished" included, and the refusal sound of a judged ask go to the asker.
+//   * DEPOSIT: agree, destroy, pay. The host judges the bill its record of the asker's hand held as the ask arrived (hold
+//     unspent, coop/player/hand_spend; counted for the asker, coop/items/money_counts) and agrees, reserving the counted unit;
+//     the asker destroys the bill if its hand still holds it (coop/player/hand_carry) and says which (AtmAsk Spent). Then the
+//     host takes the unit, charges the hold and runs the ATM's playerUsedOn for the puppet, crediting the agreed price where
+//     that pays nothing. A bill kept gives the unit back. One grant per asker, until the word, a leave, the end or a new world.
+// Asks wait in a bounded queue per asker until its world is ready, then are judged: player alive, ATM in reach. A guest who
+// leaves between destroying its bill and the host hearing of it loses its points, and the host's count then holds that bill.
 // Join: nothing to seed. Host alone: nothing is asked. Game thread.
 
 #pragma once

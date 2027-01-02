@@ -75,7 +75,20 @@ struct Step {
     Item item;
 };
 
-// The legs in order, each starting from an empty hand; see coop/dev/money_drill.h for what each one is judged on.
+// The legs in order, each starting from an empty hand.
+//   a   a staged big bill offered to the ATM is refused, the balance still (red money_counts_red=open: paid).
+//   d   that bill dropped: the drop is refused, no prop is born.
+//   b   a real small bill taken and put away, a staged big one offered: refused.
+//   h   a real work bill dropped and taken back before the host's answer: it pays (red noback: refused).
+//   i   a real work bill used on the ATM and put away at once: agreed, kept; a second offer pays (red keep_reserved: refused).
+//   c   a box with a real work bill, taken out of a shared backpack, then the bill out of the box: it pays (red flat: refused).
+//   k1  a staged world bill the host never heard of, grabbed, so announced: refused, no prop under its key.
+//   k2  a real work bill set down untold and grabbed, so announced: born on the host and off the count (k2born); taken again:
+//       counted again, through the heard end (k2taken); used on the ATM: paid.
+//   e   the box of c, with a staged big bill put into it, is dropped: the host's copy holds no bill.
+//   p   a real work bill put into a backpack: taken from the count.
+//   s   a staged big bill put into it: refused, nothing filed.
+//   j   the backpack, with its bill, put on: the bill it held pays.
 constexpr Step kWays[] = {
     {Op::Walk, "", Item::None},
     {Op::Go, "a", Item::None}, {Op::Stage, "a", Item::Big}, {Op::Use, "a", Item::None}, {Op::Ok, "a", Item::None},
@@ -104,6 +117,8 @@ constexpr Step kWays[] = {
     {Op::Go, "j", Item::None}, {Op::Equip, "j", Item::Box}, {Op::Stage, "j", Item::Work}, {Op::Use, "j", Item::None},
     {Op::Ok, "j", Item::None},
 };
+// Life 1: a staged big bill and a real small one are put away, the world is saved and the host logs that life 1 is done. Life 2,
+// the host restarted from that save: the staged bill is refused (g1, red nofield: paid) and the real one pays (g2).
 constexpr Step kRestartFirst[] = {
     {Op::Walk, "", Item::None},
     {Op::Stage, "k", Item::Big}, {Op::PutAway, "k", Item::None},
