@@ -8,10 +8,9 @@
 // ints[2][0], the prices at ints[3], the stock at ints[4] and the items at names[2]: the balance and the stock are the state kind's,
 // the prices and items the record's behind its gate. The host's copy runs the verb for a client (HostRun) and tells the result where
 // the game writes it: the ubergraph's POST but for its tick entry (every 0.03 s, no change), and loadData.
-// NOT money-safe (MONEY-AUTHORITY). A coin is a plain prop_C with no hand record, and a prop in a player's hand is its holder's own
-// (coop/props/mirror_gate.h:3-4; the same for a gas can in the hand, coop/player/hand_item.h:129-130): the host cannot know which
-// coin a client holds, and judges by the hand lane's last announced item (a `pmoney_` one), which a client can state falsely. What
-// it fixes is the honest client: its coin stays in hand until the host's answer and is spent on a grant.
+// A coin is a plain prop_C with no record of the host's for the hand: the host judges the name the hand lane last announced, and
+// counts the money items each guest holds by name (coop/items/money_counts). A coin of a name it counts none of for the asker
+// never reaches the verb; one that raised the balance leaves the count. The asker's coin stays in hand until the host's answer.
 
 #include "coop/props/prop_act_vending.h"
 
@@ -19,6 +18,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
+#include "coop/items/money_counts.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -324,10 +324,16 @@ void PostLoad(const sg::Call& c) {
 }
 
 // The coin ran on the host's machine as the asker's use, under the name the hand lane holds (read here, never the request's word);
-// the answer is a grant only when the balance rose. The machine's own verb says whether the coin was one it knows.
+// the answer is a grant only when the balance rose. The machine's own verb says whether the coin was one it knows. A name the
+// host counts none of for the asker is refused before the verb.
 bool RunCoin(uint8_t slot, void* m, void* body) {
     const std::wstring held = coop::hand_item::HeldItem(slot);
     if (_wcsnicmp(held.c_str(), L"pmoney_", 7) != 0) return false;
+    if (!coop::money_counts::Holds(slot, held, "a vending machine")) {
+        ++g_counts.uncounted;
+        ++g_counts.refused;
+        return false;
+    }
     const int32_t* const b = Balance(m);
     const int32_t before = b ? *b : 0;
     bool ran = false;
@@ -345,6 +351,7 @@ bool RunCoin(uint8_t slot, void* m, void* body) {
                 ran ? "the machine's own verb gave no balance for the coin" : "the machine's verb did not run");
         return false;
     }
+    coop::money_counts::Spend(slot, held, "a coin a vending machine took");
     ++g_counts.granted;
     if (GrantOff()) {
         ++g_counts.grantsWithheld;

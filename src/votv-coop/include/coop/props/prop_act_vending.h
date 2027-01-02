@@ -11,8 +11,8 @@
 // the asker's hand until the host answers: the family's reply hook destroys the asked coin on a grant and leaves it on a refusal,
 // a late answer included. A client's own save record of a machine is refused by a record gate (vending_record_gate.cpp), so a
 // client never sets a machine's prices or items, and the balance and stock the record also carries are owned by the state kind.
-// The coin is judged at the level of a prop in a player's hand (its holder's own, coop/props/mirror_gate.h): this family is NOT
-// money-safe (MONEY-AUTHORITY). Game thread.
+// A coin runs only when the host counts a money item of that name for the asker (coop/items/money_counts), and leaves the
+// count when the balance rose. Game thread.
 #pragma once
 
 #include "coop/net/protocol.h"
@@ -34,7 +34,8 @@ void Tick();
 struct Counts {
     // HOST
     uint32_t ran = 0;              // a buy or change run for a client
-    uint32_t refused = 0;          // an ask refused: the judge's, or a coin the machine's own verb gave no balance for
+    uint32_t refused = 0;          // an ask refused: the judge's, a coin the host counts none of, or one the verb gave nothing for
+    uint32_t uncounted = 0;        // of those, a coin of a name the host counts none of for the asker: the verb did not run
     uint32_t noRise = 0;           // of those, a coin the machine's own verb gave no balance for
     uint32_t granted = 0;          // a coin that raised the balance
     uint32_t grantsWithheld = 0;   // the red: a raised balance answered as refused
