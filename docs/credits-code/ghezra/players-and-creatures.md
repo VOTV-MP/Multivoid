@@ -195,3 +195,11 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
   drill wants exactly one husk.
 - **The Arirals' shrimp** ([#229](https://github.com/VOTV-MP/Multivoid/pull/229)): every machine's Arirals ate against its own player. Kept: a guest's are refused, and the host's leave a shrimp that a guest is near or looks at. Changed: the host asks at the eat itself, at each of its
   attempts, where the first form read every shrimp twice a second; a guest who has turned away keeps it no longer.
+- **The Arirals' reputation** ([#521](https://github.com/VOTV-MP/Multivoid/pull/521)): every machine moved its own copy. Kept: the host's number is everybody's, a joiner's
+  too, and a guest's swing beside a following Ariral counts. Done otherwise: the guest asks and the host finds who hears it. Left out: a
+  guest's wake, whose feed the host cannot see.
+- **The horde's saucer** ([#553](https://github.com/VOTV-MP/Multivoid/pull/553)): it healed and spoke to the host alone. Kept: the host's saucer is everybody's, and each player's copy
+  helps that player. Added: a guest who comes back is helped too, and a saucer the save brought is told to every guest.
+- **The madness combat event** ([#572](https://github.com/VOTV-MP/Multivoid/pull/572)): guns, count, track and grunts were made around the host. Kept: the host runs it, every guest
+  gets five guns, and grunts come at each group of players. Added: one set of guns for a player in an event, one bonus grunt for a fourth
+  kill, nobody dead or on a visited map served, and a guest's shots with the event's guns count.
