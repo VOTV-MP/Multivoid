@@ -64,6 +64,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/flesh_rain_drill.cpp
     src/coop/dev/quit_drill.cpp
     src/coop/dev/argy_drill.cpp
+    src/coop/dev/egg_pile_drill.cpp
     src/coop/dev/shrimp_eater_drill.cpp
     src/coop/dev/roach_drill.cpp
     src/coop/dev/arir_rep_drill.cpp

@@ -1253,6 +1253,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"wisp_red_c", L"executeubergraph_wisp_red", L"wisp_red_c.executeubergraph_wisp_red", 0xd3c93c9d2749b427ull, 0x6a6643e78ee9475bull},
     {L"wisp_w_c", L"bndevt__wisp_red_sphere_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"wisp_w_c.bndevt__wisp_red_sphere_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x7d38d61a35b950f3ull},
     {L"wisp_w_c", L"executeubergraph_wisp_w", L"wisp_w_c.executeubergraph_wisp_w", 0xd3c93c9d2749b427ull, 0xa0c8ea735b8e9e53ull},
+    {L"wolfgangeggs_c", L"playerusedon", L"wolfgangeggs_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0x00c6e48fe1ac5d20ull},
     {L"woodchipper_c", L"actionoptionindex", L"woodchipper_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x3c97b9362ed80bebull},
     {L"woodchipper_c", L"bndevt__eat_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"woodchipper_c.bndevt__eat_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0xa3bf3877588011a1ull},
     {L"woodchipper_c", L"checkactive", L"woodchipper_c.checkactive", 0x6a2d5d90ab51fa2dull, 0xc4f922e9868588a3ull},

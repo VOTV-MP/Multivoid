@@ -82,7 +82,8 @@ waits for, it walks after whoever carries one off, and its one punch on a guest 
 goes without the gun leaves it in a guest's hand `[V]`; the host's own hand loses it, as in a game alone. The mod
 differs on purpose: a gun that vanished from a guest's hand after the thief had gone would read as a fault. Wolfgang,
 the cave centipede, is the host's with its young: only the head crosses, and a guest's copy births and
-pulls its own body and hunts, kicks and opens nothing `[V]` (`wolfgang_drill`). The host
+pulls its own body and hunts, kicks and opens nothing `[V]` (`wolfgang_drill`). The egg pile by its nest is the host's
+too: a guest's food used on it is eaten by the host's, and the egg flies at the guest `[V]` (`egg_pile_drill`). The host
 streams the characters that move in a pose batch every tick (one at rest goes for a tenth of each second,
 `coop/creatures/npc_pose_rest`), read in turns when more are tracked than a batch
 holds, and the mirror interpolates it in the same window a remote player uses
@@ -583,6 +584,7 @@ stands with its eggs and whether an eaten egg hid it; one who joins during the l
 | the basalt pillars | `coop/world/hexpillar_sync`; `ue_wrap/world/hexpillar`; `coop/dev/hexpillar_drill` |
 | the shrimp ritual's spawner | `coop/world/argy_spawner`, `coop/creatures/served_player` (its nearest record); `coop/dev/argy_drill` |
 | Wolfgang | `coop/creatures/npc_mirror_families` (its row); `coop/dev/wolfgang_drill` |
+| Wolfgang's egg pile | `coop/props/prop_act_egg_pile`, `coop/creatures/served_player` (the egg's throw); `coop/dev/egg_pile_drill` |
 | the horde's saucer | `coop/world/alien_dropper_sync`; `ue_wrap/actors/alien_dropper`; `coop/dev/dropper_drill`, `coop/dev/dropper_red` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |
 | the kerfus | `coop/creatures/kerfus_lanes` with `kerfus_brain`, `kerfus_state`, `kerfus_intent` and `kerfus_follow`; `ue_wrap/actors/kerfus` |
