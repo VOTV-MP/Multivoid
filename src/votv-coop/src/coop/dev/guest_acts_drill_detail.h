@@ -26,7 +26,7 @@ enum class Word : uint32_t {
 
 // Why the guest failed or could not measure; the host says the text.
 enum class Why : uint32_t {
-    PressSentNothing, Refused, TwoSacks, GhostSack, ShardsMore, Asked, HandFull, TwoPlants, BoxMore,   // a FAIL
+    PressSentNothing, Refused, TwoSacks, GhostSack, ShardsMore, Asked, HandFull, TwoPlants, BoxMore, HeldRefused,   // a FAIL
     NoDrone, NoAim, NoWalk, NoCopy, NoGrab, NoHit, NotJudged, NoSeed, NoMound, NoHole, NoUse, NeverRead, NeverMet, NoThrow,
 };
 const char* WhyText(uint32_t why);

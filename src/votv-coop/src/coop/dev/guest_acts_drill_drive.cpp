@@ -5,6 +5,7 @@
 #include "guest_acts_drill_detail.h"  // co-located private header (src tree, not include/)
 
 #include "coop/dev/director/aimed_grab.h"
+#include "coop/interactables/mirror_slot_entry.h"  // Refused
 #include "coop/net/session.h"
 
 #include "ue_wrap/core/asset_load.h"
@@ -289,6 +290,7 @@ G g_g = G::Idle;
 uint64_t g_gMs = 0;
 uint32_t g_boxEid = 0, g_want = 0;
 bool g_told = false;   // the host heard that the box hangs in the hand
+uint64_t g_refused0 = 0;   // the takes this game had refused when it did
 ue_wrap::CachedObjRef g_gBox, g_gDrive;
 Thrower g_throw;
 Walk g_walk;
@@ -493,8 +495,14 @@ void GuestTick(coop::net::Session& s) {
         ue_wrap::FRotator view = E::GetControlRotation(ctrl);
         view.Pitch = 0.f;
         E::SetControlRotation(ctrl, view);
-        if (Now() - g_gMs < kHoldMs || g_told) return;
+        if (g_told) {   // the drive that falls on the box is this box's to take
+            if (coop::mirror_slot_entry::Refused() == g_refused0) return;
+            GuestFail(s, Why::HeldRefused);
+            return Go(G::Idle);
+        }
+        if (Now() - g_gMs < kHoldMs) return;
         g_told = true;
+        g_refused0 = coop::mirror_slot_entry::Refused();
         Send(s, Word::Carried);
         return;
     }

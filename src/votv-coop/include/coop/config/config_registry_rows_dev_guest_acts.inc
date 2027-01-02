@@ -11,4 +11,4 @@ CFG_ENUM(guest_acts_red, "guest_acts_red", "dev", "off", "off|sack|ghost|break|h
     "of the drone's sack is not run. ghost (client): the drone sack's takenByDrone is not written before this copy is "
     "destroyed, so the copy's own end spawns a new one. break (client): only a container's lethal hit is asked of the host. "
     "hole (host): a farm plant used on a dug hole is refused. "
-    "touch (client): a device's take by touch is not refused for a synced prop nobody holds here.")
+    "touch (client): a device takes by touch nothing the host streams, the box in the guest's own hand included.")

@@ -211,7 +211,9 @@ sg::Verdict OnEntryPre(const sg::Call& call) {
     } else if (s->role() == coop::net::Role::Client) {
         if (index >= kTouchEntries) {
             if (coop::prop_drive_stream::IsParked(actor)) why = Why::StreamedProp;
-        } else if (!coop::dev::guest_acts_red::Is("touch") && NotInThisPlayersHands(call.object, actor)) {
+        } else if (coop::dev::guest_acts_red::Is("touch")) {
+            if (coop::prop_drive_stream::IsParked(actor)) why = Why::StreamedProp;
+        } else if (NotInThisPlayersHands(call.object, actor)) {
             why = Why::NotHeld;
         }
     }

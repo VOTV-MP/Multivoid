@@ -140,6 +140,7 @@ const char* WhyText(uint32_t why) {
         "the seed is still in the guest's hand",
         "the guest's world holds more plants than the host's",
         "the guest's box holds more drives than the host's",
+        "the box in the guest's hand refused the drive that fell on it",
         "the guest found no drone",
         "the guest's look never took the drone",
         "a walk of the guest's failed",
