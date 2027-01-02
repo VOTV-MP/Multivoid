@@ -231,14 +231,18 @@ bool CountsText(std::string& out) {
     return true;
 }
 
+int32_t TypeOf(void* actor) {
+    int32_t type = -1;
+    const int32_t off = actor && R::IsLive(actor) ? R::FindPropertyOffset(R::ClassOf(actor), L"type") : -1;
+    if (off >= 0) std::memcpy(&type, static_cast<const uint8_t*>(actor) + off, sizeof(type));
+    return type;
+}
+
 std::string FactsOf(void* piece) {
     Pose p;
     if (!piece || !E::TryGetActorLocation(piece, p.at) || !E::TryGetActorRotation(piece, p.rot)) return "-";
-    int32_t type = -1;
-    const int32_t off = R::FindPropertyOffset(R::ClassOf(piece), L"type");
-    if (off >= 0) std::memcpy(&type, static_cast<const uint8_t*>(piece) + off, sizeof(type));
     const std::wstring cls = R::ClassNameOf(piece);
-    return PoseText(p) + " " + std::string(cls.begin(), cls.end()) + " " + std::to_string(type) + " " + Hex(FileOf(piece));
+    return PoseText(p) + " " + std::string(cls.begin(), cls.end()) + " " + std::to_string(TypeOf(piece)) + " " + Hex(FileOf(piece));
 }
 
 bool ReadFacts(const std::string& facts, Pose& out, std::wstring& file) {

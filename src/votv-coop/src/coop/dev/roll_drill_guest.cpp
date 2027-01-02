@@ -4,12 +4,14 @@
 #include "roll_drill_detail.h"
 
 #include "building_state_drill_detail.h"  // CallAction
+#include "drive_drill_verbs.h"            // Hold
 #include "picture_drill_detail.h"         // CallPick
 
 #include "coop/building/roll_ask.h"
 #include "coop/config/config.h"
 #include "coop/content_policy/policy.h"
 #include "coop/custom_picture/custom_picture_dev.h"
+#include "coop/dev/director/director.h"    // StartBackgroundWalk
 #include "coop/dev/drill_hand.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
@@ -23,6 +25,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/desk/dish_writers.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
@@ -357,6 +360,78 @@ std::string TakeHand(uint32_t eid) {
     return held ? Ok() : Bad("the hand never held the roll");
 }
 
+// A walk to a piece the host named, ending within arm's reach of it.
+// Where a player stands to reach `piece`: the floor in front of one that hangs on a wall, the piece itself when it lies. A
+// hung piece faces along its own X, and its place, inside the wall, is on no walkable ground.
+constexpr float kBeforeCm = 100.f;
+
+FVector StandFor(void* piece, const FVector& at) {
+    const FVector f = E::GetActorForwardVector(piece);
+    if (std::fabs(f.Z) > 0.5f) return at;
+    for (const float side : {1.f, -1.f}) {
+        const FVector by{at.X + f.X * side * kBeforeCm, at.Y + f.Y * side * kBeforeCm, at.Z};
+        const FVector off{at.X + f.X * side * 5.f, at.Y + f.Y * side * 5.f, at.Z};
+        ue_wrap::trace::Hit hit;
+        if (ue_wrap::trace::LineHitStatDyn(LocalPlayer(), off, by, &hit) && hit.blocked) continue;
+        if (!ue_wrap::trace::LineHitStatDyn(LocalPlayer(), by, {by.X, by.Y, by.Z - 400.f}, &hit) || !hit.blocked) continue;
+        UE_LOGI("roll-act: the piece hangs at (%.0f,%.0f,%.0f), the floor before it is at (%.0f,%.0f,%.0f)", at.X, at.Y, at.Z,
+                hit.point.X, hit.point.Y, hit.point.Z);
+        return hit.point;
+    }
+    return at;
+}
+
+std::string Near(uint32_t eid) {
+    if (!TU::Poll("the host's piece here", kStepS, [&] { return PieceActor(eid) != nullptr; }))
+        return Bad("the piece never reached this world");
+    std::shared_ptr<coop::director::BackgroundWalk> walk;
+    TU::OnGT([&] {
+        void* const piece = PieceActor(eid);
+        FVector at{};
+        if (!piece || !E::TryGetActorLocation(piece, at)) return;
+        const FVector to = StandFor(piece, at);
+        walk = coop::director::StartBackgroundWalk(to, to.Z == at.Z ? 150.f : 60.f, 150, false, piece);
+    });
+    if (!walk || !TU::Poll("the walk to the piece", 160, [&] { return walk->state.load() != 0; }) || walk->state.load() != 1)
+        return Bad("the guest could not walk to the piece");
+    return Ok();
+}
+
+// The `type` of a thing as this peer holds it: a laid piece, a prop, or what is in the hand.
+std::string TypeAt(std::istringstream& in) {
+    std::string kind;
+    uint32_t eid = 0;
+    in >> kind >> eid;
+    const bool piece = kind == "piece";
+    auto find = [&] { return piece ? PieceActor(eid) : PropActor(eid); };
+    if (!TU::Poll("the host's thing here", kStepS, [&] { return find() != nullptr; }))
+        return Bad("the thing never reached this world");
+    int32_t type = -1;
+    TU::OnGT([&] { type = TypeOf(find()); });
+    return Ok(std::to_string(type));
+}
+
+// The dropped roll into the hand by the game's own pickup, asked of the host; its type as the hand holds it.
+std::string PickUp(uint32_t eid) {
+    if (!TU::Poll("the host's roll here", kStepS, [&] { return PropActor(eid) != nullptr; }))
+        return Bad("the roll never reached this world");
+    std::wstring cls;
+    TU::OnGT([&] {
+        cls = ClassOf(PropActor(eid));
+        EmptyHands();
+        coop::dev::drive_drill_verbs::Hold(LocalPlayer(), PropActor(eid));
+    });
+    int32_t type = -1;
+    if (!TU::Poll("the roll in the hand", kStepS, [&] {
+            void* const held = Hands().holdingActor;
+            if (coop::prop_act_request::dev::PendingId() != 0 || ClassOf(held) != cls) return false;
+            type = TypeOf(held);
+            return true;
+        }))
+        return Bad("the hand never held the roll");
+    return Ok(std::to_string(type));
+}
+
 }  // namespace
 
 std::string GuestRun(int, const std::string& command) {
@@ -506,6 +581,9 @@ std::string GuestRun(int, const std::string& command) {
         TU::OnGT([&] { EmptyHands(); });
         return Ok();
     }
+    if (word == "near") return in >> eid, Near(eid);
+    if (word == "type") return TypeAt(in);
+    if (word == "pickup") return in >> eid, PickUp(eid);
     if (word == "candle") return GuestCandle(in);
     if (word == "leave") return Ok();
     if (word == "life") return Ok(coop::config::ReadEnv("VOTVCOOP_ROLL_DRILL_REJOIN") == "1" ? "2" : "1");

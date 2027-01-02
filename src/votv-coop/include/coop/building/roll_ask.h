@@ -23,7 +23,7 @@ void Tick();
 
 namespace dev {   // for the drills; compiled always, inert unless called
 // The red arm (the config row roll_act_red) and the hold (roll_act_hold), each read once.
-enum class Red : uint8_t { Off, AskOff, SurfaceOff, YawHost, ReachActor, OwnDropOff, MarkKept, SwallowOff, WaitOff };
+enum class Red : uint8_t { Off, AskOff, SurfaceOff, YawHost, ReachActor, OwnDropOff, MarkKept, SwallowOff, WaitOff, TypeOff };
 bool RedIs(Red red);
 enum class Hold : uint8_t { Off, Drop, Ask };
 bool Holding(Hold hold);   // whether that hold is the armed one

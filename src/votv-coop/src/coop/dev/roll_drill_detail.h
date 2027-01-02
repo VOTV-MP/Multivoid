@@ -58,6 +58,8 @@ bool Rolls(bool rug, std::vector<void*>& out);   // the rug rolls, or poster rol
 int  LiveRollsKeyed(const std::wstring& key);    // -1 when the world cannot be walked
 bool CountsText(std::string& out);               // "rugs posters rugRolls posterRolls"
 
+// The `type` of a poster, a rug or a roll of them; -1 when it does not read.
+int32_t     TypeOf(void* actor);
 // A piece's place, turn, class, type and picture file name as one line, and what differs from `facts` (true when nothing).
 std::string FactsOf(void* piece);
 bool        FactsMatch(void* piece, const std::string& facts, std::string& why);
@@ -204,6 +206,7 @@ bool LegEdge(std::string& facts);
 bool LegWall(std::string& facts);
 bool LegTakeRug(std::string& facts);
 bool LegTakePoster(std::string& facts);
+bool LegMapPoster(std::string& facts);
 bool LegTool(std::string& facts);
 bool LegLeave(std::string& facts);
 bool LegJoin(std::string& facts);

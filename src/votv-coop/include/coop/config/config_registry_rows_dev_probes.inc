@@ -552,22 +552,24 @@ CFG_ENUM(opening_red, "opening_red", "dev", "off", "off|ask|alt|twice|count|awar
     "a second press while an ask is on its way sends another. count: the host does not count the burger advancement. "
     "award: the guest drops the host's word that the burger completed it.")
 CFG_ENUM(roll_act_red, "roll_act_red", "dev", "off",
-    "off|ask_off|surface_off|yaw_host|reach_actor|own_drop_off|mark_kept|swallow_off|wait_off", "VOTVCOOP_ROLL_ACT_RED",
+    "off|ask_off|surface_off|yaw_host|reach_actor|own_drop_off|mark_kept|swallow_off|wait_off|type_off", "VOTVCOOP_ROLL_ACT_RED",
     "Developer red arms of a guest's lay and take-up of rugs and posters: never set. ask_off: a guest's own calls run on "
     "its copy, unasked. surface_off: the host lays at a place with nothing near it. yaw_host: a lay on the floor turns as "
     "the host looks. reach_actor: a lay at a place is judged by the reach to the roll. own_drop_off: the host lays a roll "
     "this guest did not just drop. mark_kept: a decided lay does not use up the drop. swallow_off: a press while a lay is "
-    "under way drops the next roll too. wait_off: the host does not wait for the roll's record.")
+    "under way drops the next roll too. wait_off: the host does not wait for the roll's record. type_off: the host lays a "
+    "piece of its class's own type.")
 CFG_ENUM(roll_act_hold, "roll_act_hold", "dev", "off", "off|drop|ask", "VOTVCOOP_ROLL_ACT_HOLD",
     "Developer holds of a guest's lay from the hand: never set. drop: the drop waits. ask: the lay is not asked of the "
     "host.")
 CFG_FLAG(drop_record_withheld, "drop_record_withheld", "dev", false, "VOTVCOOP_DROP_RECORD_WITHHELD",
     "Developer red of the host's wait for a dropped item's save record: never set. A client's drop sends its intent and "
     "not the record behind it.")
-CFG_ENUM(roll_drill, "roll_drill", "dev", "off", "off|green|forged|record|candle", "VOTVCOOP_ROLL_DRILL",
+CFG_ENUM(roll_drill, "roll_drill", "dev", "off", "off|green|forged|record|candle|poster", "VOTVCOOP_ROLL_DRILL",
     "Drill (BOTH peers, a host and one guest, VOTVCOOP_CAN_DIR absolute, a fresh host world with the custom content rule "
     "on): a guest's lay and take-up of rugs and posters. green: every way of laying and taking up, then a rejoin. forged: "
     "requests the guest sends past its own checks, each refused. record: a lay whose record never lands. candle: a candle "
-    "laid, lit, met by a rejoin and taken up; reds roll_act_red=ask_off and candle_ask_off.")
+    "laid, lit, met by a rejoin and taken up; reds roll_act_red=ask_off and candle_ask_off. poster: the level's own "
+    "poster of a type of its own, taken up and hung again by the guest with that type on both peers; red type_off (host).")
 CFG_STRING(roll_drill_legs, "roll_drill_legs", "dev", "", "VOTVCOOP_ROLL_DRILL_LEGS", false,
     "Drill, the host: the legs of the roll_drill arm to run, a comma list; empty runs all of them.")

@@ -4,6 +4,7 @@
 
 #include "roll_drill_detail.h"
 
+#include "coop/building/building_state.h"  // SameClassName
 #include "coop/dev/director/aimed_grab.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -25,6 +26,7 @@ namespace PL = coop::players;
 using ue_wrap::FVector;
 
 constexpr float kFarCm = 1500.f;       // the moved roll, past the host's reach and its pose slack
+constexpr int32_t kMapPosterType = 8;  // the map's picture in the game's list of posters
 
 void* GuestBody() {
     auto* const rp = PL::Registry::Get().Puppet(1);
@@ -254,6 +256,84 @@ bool LegPicPoster(std::string& facts) {
     piece.painted = true;
     if (!Painted(piece) || !JudgeLay(piece, &lay.press.preview, roll.key, lay.counts, true)) return false;
     facts = "the dropped roll and the laid poster name the host's picture, the copy is painted, at the preview";
+    return true;
+}
+
+// The level's own map poster, which is a type of its class and no class of its own, taken up by the guest and hung again: the
+// type is the same on both peers while it hangs, as a roll, in the hand and hung once more.
+bool LegMapPoster(std::string& facts) {
+    uint32_t eid = 0;
+    int32_t type = -1;
+    TU::OnGT([&] {
+        std::vector<void*> posters;
+        if (!Pieces(false, posters)) return;
+        for (void* piece : posters)
+            if (coop::building_state::SameClassName(ClassOf(piece), L"poster_C") && TypeOf(piece) == kMapPosterType) {
+                eid = EidOf(piece);
+                type = kMapPosterType;
+                return;
+            }
+    });
+    if (!eid) {
+        TU::Invalid("the level holds no map poster with an element id");
+        return false;
+    }
+    const std::string want = std::to_string(type), id = std::to_string(eid);
+    auto guestReads = [&](const std::string& command, const char* when) {
+        std::string reply;
+        if (!Cmd(command, reply)) return false;
+        if (reply == want) return true;
+        TU::Fail("%hs the guest's copy has type %hs, the host's %hs", when, reply.c_str(), want.c_str());
+        return false;
+    };
+    if (!Cmd("pwait " + id) || !guestReads("type piece " + id, "while it hangs") || !Cmd("near " + id)) return false;
+    std::vector<void*> before;
+    bool walked = false;
+    TU::OnGT([&] { walked = Rolls(false, before); });
+    if (!walked) {
+        TU::Invalid("the host's rolls could not be walked");
+        return false;
+    }
+    if (!GuestTakes(eid)) return false;
+    uint32_t rollEid = 0;
+    int32_t rollType = -1;
+    std::wstring key;
+    if (!TU::Poll("the taken-up roll with its element id", kStepS, [&] {
+            std::vector<void*> now;
+            if (!Rolls(false, now)) return false;
+            for (void* roll : now) {
+                if (std::find(before.begin(), before.end(), roll) != before.end()) continue;
+                rollEid = EidOf(roll);
+                rollType = TypeOf(roll);
+                key = KeyOf(roll);
+            }
+            return rollEid != 0;
+        })) {
+        TU::Invalid("no roll with an element id came of the take-up");
+        return false;
+    }
+    if (rollType != type) {
+        TU::Fail("the host's roll has type %d, its poster had %d", rollType, type);
+        return false;
+    }
+    const std::string roll = std::to_string(rollEid);
+    std::string reply;
+    if (!guestReads("type prop " + roll, "as a roll") || !Cmd("base", reply) || !guestReads("pickup " + roll, "in the hand"))
+        return false;
+    Lay lay;
+    lay.rug = false;
+    Laid piece;
+    H().birth.Reset();
+    if (!Aim("aim wall", nullptr) || !Pressed(lay) || !Laid_(lay, piece) ||
+        !JudgeLay(piece, &lay.press.preview, key, lay.counts, true))
+        return false;
+    int32_t hung = -1;
+    TU::OnGT([&] { hung = TypeOf(piece.actor.Get()); });
+    if (hung != type) {
+        TU::Fail("the host's hung poster has type %d, it was %d", hung, type);
+        return false;
+    }
+    facts = TU::Text("the level's poster of type %d kept it on both peers as a roll, in the hand and hung again", type);
     return true;
 }
 

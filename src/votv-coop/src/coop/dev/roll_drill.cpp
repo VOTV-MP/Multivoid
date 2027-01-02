@@ -42,6 +42,7 @@ const Leg kForged[] = {{"away", &LegAway},         {"mid-air", &LegMidAir}, {"ho
                        {"again", &LegAgain},       {"rule-off", &LegRuleOff}, {"here-poster", &LegHerePoster},
                        {"nan", &LegNan},           {"tilted", &LegTilted},  {"junk", &LegJunk}};
 const Leg kRecord[] = {{"record", &LegRecord}};
+const Leg kPoster[] = {{"map_poster", &LegMapPoster}};
 const Leg kCandle[] = {{"candle", &LegCandle},             {"candle_light", &LegCandleLight}, {"candle_leave", &LegCandleLeave},
                        {"candle_join", &LegCandleJoin},    {"candle_take", &LegCandleTake}};
 
@@ -101,6 +102,7 @@ void RunHost(const std::string& arm) {
     if (arm == "green") RunLegs(kGreen, std::size(kGreen));
     else if (arm == "forged") RunLegs(kForged, std::size(kForged));
     else if (arm == "candle") RunLegs(kCandle, std::size(kCandle));
+    else if (arm == "poster") RunLegs(kPoster, std::size(kPoster));
     else RunLegs(kRecord, std::size(kRecord));
     if (!TU::Over()) TU::PassAll();
     if (H().pictures) TU::OnGT([] { coop::dev::picture_drill::detail::fixture::End(); });

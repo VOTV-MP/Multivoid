@@ -243,7 +243,7 @@ namespace dev {
 bool RedIs(Red red) {
     static const Red armed = [] {
         constexpr const char* kArms[] = {"off",          "ask_off",   "surface_off", "yaw_host", "reach_actor",
-                                         "own_drop_off", "mark_kept", "swallow_off", "wait_off"};
+                                         "own_drop_off", "mark_kept", "swallow_off", "wait_off", "type_off"};
         const std::string value = coop::config::ResolveEnum(::coop::config_registry::rows::roll_act_red);
         for (size_t i = 0; i < sizeof(kArms) / sizeof(kArms[0]); ++i)
             if (value == kArms[i]) return static_cast<Red>(i);

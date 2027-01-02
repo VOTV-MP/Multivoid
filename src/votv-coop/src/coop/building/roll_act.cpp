@@ -212,6 +212,7 @@ void* LayPiece(void* roll, const FloorPlace& place) {
     }
     void* const piece = E::BeginDeferredSpawn(cls, place.location, place.rotation, 1);
     if (!piece) return nullptr;
+    if (dev::RedIs(dev::Red::TypeOff)) fields[0].bytes = 0;   // [dev] the red: the piece keeps its class's type
     for (const Field& f : fields)
         if (f.bytes) std::memcpy(static_cast<uint8_t*>(piece) + f.to, static_cast<const uint8_t*>(roll) + f.from, f.bytes);
     if (!rug) {
