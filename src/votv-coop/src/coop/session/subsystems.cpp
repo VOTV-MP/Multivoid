@@ -482,7 +482,7 @@ void Install(coop::net::Session& session) {
     coop::self_end::Install(&session);  // a guest's flare, mine or impostor ends on the host
     coop::kerfur_entity::SetSession(&session);  // the stable-KerfurId authority table: the session for the host id-allocation role gate and the broadcasts
     coop::kerfur_convert::Install(&session);  // host-authoritative kerfur on/off conversion (a client's verb refused -> request; the host's verb converges at its return)
-    coop::served_player::Install(&session);  // the player-0 read seams: the next three lanes' (HOST), and a copy's look
+    coop::served_player::Install(&session);  // the player-0 read seams: the next four lanes' (HOST), and a copy's look
     coop::slapper_target::Install(&session);  // HOST: each slapper hunts the player whose deed brought it
     coop::storm_target::Install(&session);  // HOST: each lightning roll around one player
     coop::spooker_sync::Install(&session);  // HOST: each thrown prop at one player, and streamed

@@ -315,7 +315,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::deck_play_sync::OnPeerLeft(slot);
     coop::comp_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // and the refiner's decode it began is the host's
     coop::flesh_rain_sync::OnPeerLeft(slot);  // the rain begun for the leaver ends at once: before the next line lets it read the host
-    coop::slapper_target::OnPeerLeft(static_cast<uint8_t>(slot));  // the leaver's slappers walk off, before they can read the host
+    coop::slapper_target::OnPeerLeft(static_cast<uint8_t>(slot));  // the leaver's slappers walk off
     coop::served_player::OnPeerLeft(static_cast<uint8_t>(slot));  // robots serving the leaver read the host
     coop::murderfur_hunt::OnPeerLeft(static_cast<uint8_t>(slot));  // a murder kerfur that hunted the leaver chooses again
     coop::furfur_toilet::OnPeerLeft(static_cast<uint8_t>(slot));  // the leaver's Furfurs end or go to the host

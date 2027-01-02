@@ -70,12 +70,12 @@ punched, and that hold is not asked about again `[?]`. A slapper the treehouse o
 off a joiner's screen and passes a guest by `[V]`. A slapper a deed brought (a thing carried off its place, a notepad
 used, a crate's alarm set off) is one for every player and hunts whoever did the deed (`coop/creatures/slapper_target`):
 the living player nearest the carried thing, the player whose act the host ran, else the host. A guest's reads that
-guest's puppet, its rob pass meets that player alone, and it walks off when they leave `[?]`. The game puts the stolen
-thing back from the summoner's tick or from the slapper's `finished`; the host streams that move, so the thing goes back
-on every screen `[?]`. A slapper of no deed (the spawn menu's, the fuelling Ariral's) is recorded for nobody and meets
-whoever it can `[?]`. What is not carried over: a saved slapper has no record after a reload; the reputation its birth writes is the host's save's, and a guest's own
-swing beside it does not count; a thing no player moved is the nearest player's deed; and in a visited map a stolen thing
-brings none. The Ariral that steals the Ariral gun is the host's too: a guest's game
+guest's puppet, its rob pass meets that player alone `[V]`, and it walks off when they leave `[V]`. The game puts the
+stolen thing back from the summoner's tick or from the slapper's `finished`; the host streams that move, so the thing goes
+back on every screen `[V]`. A swing beside a slapper is measured from whoever swung, whomever it hunts `[?]`. A slapper of
+no deed (the spawn menu's, the fuelling Ariral's) is recorded for nobody and meets whoever it can `[?]`. What is not
+carried over: a saved slapper has no record after a reload; a thing no player moved is the nearest player's deed; and in a
+visited map a stolen thing brings none. The Ariral that steals the Ariral gun is the host's too: a guest's game
 makes none, and a guest's copy runs only its footsteps, so one thief comes and every guest sees the gun go with it
 (`coop/creatures/gun_thief_host`) `[V]`. A gun in a guest's hand it asks them to let go of, one they carry by E it
 waits for, it walks after whoever carries one off, and its one punch on a guest is delivered to them `[V]`. A thief that

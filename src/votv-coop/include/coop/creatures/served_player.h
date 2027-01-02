@@ -82,6 +82,22 @@ Pick DevLastPick(void* robot);
 // HOST: `robot`'s reads answer player 0 again. Game thread.
 void Unserve(void* robot);
 
+// HOST: one act of a client's that the host runs on `robot` (a swing an Ariral hears, coop/world/arir_rep_sync). While it
+// stands the reads through `seams` answer `slot`'s puppet, whoever `robot` is served to; after it they answer as before.
+// Acts end in the reverse of their order. Game thread.
+class ActScope {
+public:
+    ActScope(void* robot, uint8_t slot, uint8_t seams);
+    ~ActScope();
+    ActScope(const ActScope&) = delete;
+    ActScope& operator=(const ActScope&) = delete;
+    bool Serves() const { return serves_; }  // false: that client cannot be answered now
+    static bool On(void* robot);             // whether an act stands on `robot`
+
+private:
+    bool serves_ = false;
+};
+
 // The slot a live `robot` serves, or 0 (the host, no record, or a dead robot's); kNearestSlot for a nearest record.
 uint8_t ServedSlot(void* robot);
 

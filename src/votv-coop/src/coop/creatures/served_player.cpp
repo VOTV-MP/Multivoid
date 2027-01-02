@@ -20,10 +20,13 @@
 #include "ue_wrap/engine/engine_mainplayer.h"  // ReadMainPlayerRagdollState
 #include "ue_wrap/facts/function_row.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <unordered_map>
+#include <vector>
 
 namespace coop::served_player {
 namespace {
@@ -52,6 +55,12 @@ struct Rec {
     Pick pick{};                // [dev] a nearest record's reads
 };
 std::unordered_map<void*, Rec> g_records;
+// The acts that stand, innermost last, each with the record its robot had.
+struct Act {
+    void* robot;
+    std::optional<Rec> before;
+};
+std::vector<Act> g_acts;
 unsigned long long g_answered = 0;
 
 // A look record: kept apart, so that nothing said of the records above says it of these.
@@ -384,6 +393,24 @@ Pick DevLastPick(void* robot) {
 
 void Unserve(void* robot) {
     if (g_records.erase(robot)) UpdateArm();
+}
+
+ActScope::ActScope(void* robot, uint8_t slot, uint8_t seams) {
+    const auto it = g_records.find(robot);
+    g_acts.push_back(Act{robot, it == g_records.end() ? std::nullopt : std::optional<Rec>(it->second)});
+    serves_ = Serve(robot, slot, seams);
+}
+
+ActScope::~ActScope() {
+    const Act act = g_acts.back();
+    g_acts.pop_back();
+    if (act.before) g_records[act.robot] = *act.before;
+    else g_records.erase(act.robot);
+    UpdateArm();
+}
+
+bool ActScope::On(void* robot) {
+    return std::any_of(g_acts.begin(), g_acts.end(), [robot](const Act& act) { return act.robot == robot; });
 }
 
 bool Look(void* looker, uint8_t slot, uint8_t seams) {

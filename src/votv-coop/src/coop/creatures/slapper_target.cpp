@@ -161,17 +161,20 @@ const Row* RowOf(void* slapper) {
     return nullptr;
 }
 
-// `playerSwing` is the host's own swing, which the slapper measures from player pawn 0: for the span of that body the
-// pawn is the host's.
+// `playerSwing` measures the swinger from player pawn 0: for the span of the host's own swing the pawn is the host's. A
+// guest's swing, which the host runs as that guest's act, is measured from the guest (coop/world/arir_rep_sync).
+bool HostsSwingAtGuestsSlapper(const sg::Call& call) {
+    const Row* const row = RowOf(call.object);
+    return row && row->slot != coop::players::kPeerIdHost && !SP::ActScope::On(call.object);
+}
+
 sg::Verdict OnSwingPre(const sg::Call& call) {
-    if (const Row* const row = RowOf(call.object); row && row->slot != coop::players::kPeerIdHost)
-        SP::Unserve(call.object);
+    if (HostsSwingAtGuestsSlapper(call)) SP::Unserve(call.object);
     return sg::Verdict::Run;
 }
 
 void OnSwingPost(const sg::Call& call) {
-    if (const Row* const row = RowOf(call.object); row && row->slot != coop::players::kPeerIdHost)
-        ServeSlapper(call.object, row->slot);
+    if (HostsSwingAtGuestsSlapper(call)) ServeSlapper(call.object, RowOf(call.object)->slot);
 }
 
 void SayRefused() {

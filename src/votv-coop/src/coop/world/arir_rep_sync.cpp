@@ -202,13 +202,12 @@ void Swung(int slot) {
         if (x * x + y * y + z * z > kHearsCm * kHearsCm && !Red("reach_off")) continue;
         const EL::IntentSubject subject = target.Authorize(actor);
         if (!subject && !(subject.outcome == EL::IntentOutcome::OutOfReach && Red("reach_off"))) continue;
-        if (!SP::Serve(actor, static_cast<uint8_t>(slot), SP::kPlayerPawn)) {
+        const SP::ActScope swing(actor, static_cast<uint8_t>(slot), SP::kPlayerPawn);  // a slapper keeps whom it hunts
+        if (!swing.Serves()) {
             why = "the sender cannot be served";
             continue;
         }
-        const bool ran = AF::HearSwing(actor);
-        SP::Unserve(actor);
-        if (!ran) {
+        if (!AF::HearSwing(actor)) {
             why = "the Ariral's own answer did not run";
             continue;
         }
