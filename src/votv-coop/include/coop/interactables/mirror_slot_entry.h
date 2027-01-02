@@ -7,11 +7,11 @@
 // for a prop a remote player carries, and for a device one carries; the carrier's take reaches the others through the
 // device's own lane or the relayed destroy. A client also refuses it for a prop the host streams (a float, a coast):
 // the host's world takes that one. The floppy slot's entry is the same rule for a disc in transit
-// (coop/interactables/floppy_slot_entry). The drone takes its sack by a call of its own, refused on a client alone:
-// the host's drone takes it for every peer, and its state and the sack's destroy bring that here. What this player
-// carries, or threw and still flies itself, is not refused on either path; a throw or drop of its own that the host flies
-// is the host's stream like any other. One take is not refused yet, since no lane carries what it changes and a refusal
-// would only hide that: the back panel the desk's frame destroys into its panel state. Game thread.
+// (coop/interactables/floppy_slot_entry). The drone takes its sack by a call of its own, refused on every connected
+// client, whoever carries the sack: the host's drone takes it for every peer, and its state and the sack's destroy bring
+// that here. What this player carries, or threw and still flies itself, is not refused by an entry; a throw or drop of its
+// own that the host flies is the host's stream like any other. One take is not refused yet, since no lane carries what it
+// changes and a refusal would only hide that: the back panel the desk's frame destroys into its panel state. Game thread.
 
 #pragma once
 

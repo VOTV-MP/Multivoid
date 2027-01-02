@@ -95,9 +95,8 @@ UE_FACT_FN(kRowRadarMod4Overlap, "mirror_slot_entry", L"panel_radar_C",
            L"BndEvt__panel_radar_meshmodule4_K2Node_ComponentBoundEvent_3_ComponentBeginOverlapSignature__DelegateSignature",
            Declared);
 
-// The drone's own take of a sack is a call of its class, not an overlap entry: its parameter is `sack`, and a client's
-// drone destroys its own copy of it, a destroy that reaches the host and takes the host's sack while the host's drone
-// never put it on.
+// The drone's own take of a sack is a call of its class, not an overlap entry: a client's drone would destroy its own
+// copy, a destroy that reaches the host and takes the host's sack while the host's drone never put it on.
 UE_FACT_FN(kRowDroneSackOn, "mirror_slot_entry", L"drone_C", L"putSackOn", Declared);
 
 struct Entry {
@@ -134,14 +133,13 @@ constexpr int kTagSack = kTagBase + 0x80;
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg g_reg[kEntryCount] = {};
 bool g_registered = false;
-uint64_t g_refused = 0, g_letRun = 0;
+uint64_t g_refused = 0, g_letRun = 0, g_sackRefused = 0;
 
 // Each entry's OtherActor parameter, found by its name in the entry's own frame at its first call (a component's
 // begin-overlap delegate carries it second, an actor's ReceiveActorBeginOverlap first): kUnread until then, -1 when
 // the entry has none, said once.
 constexpr int32_t kUnread = INT32_MIN;
 int32_t g_actorOff[kEntryCount] = {};
-int32_t g_sackOff = kUnread;  // putSackOn's `sack`, found the same way
 
 // [dev] subject_drill=carryred: the control, whose entries run whoever carries the prop.
 bool Control() {
@@ -203,23 +201,15 @@ sg::Verdict OnEntryPre(const sg::Call& call) {
     return why == Why::None ? sg::Verdict::Run : Refuse(call.object, actor, why);
 }
 
-// CLIENT: the drone's take of a sack held elsewhere. The host's drone takes it for every peer: its state shows the sack
-// on the drone and the sack's destroy removes the copy.
+// CLIENT: the drone's take of a sack, refused whoever carries it. The host's drone meets the host's copy and takes it for
+// every peer: its state shows the sack on the drone and the sack's destroy removes the copy.
 sg::Verdict OnSackPre(const sg::Call& call) {
     auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->connected() || s->role() != coop::net::Role::Client || !call.locals || call.tag != kTagSack)
-        return sg::Verdict::Run;
-    if (g_sackOff == kUnread) {
-        g_sackOff = R::FindParamOffset(call.function, L"sack");
-        if (g_sackOff < 0)
-            UE_LOGE("mirror_slot_entry: %ls::%ls has no sack parameter -- the drone's take refuses nothing",
-                    kRowDroneSackOn.Class(), kRowDroneSackOn.Name());
-    }
-    if (g_sackOff < 0) return sg::Verdict::Run;
-    void* sack = *reinterpret_cast<void* const*>(call.locals + g_sackOff);
-    if (!sack) return sg::Verdict::Run;
-    const Why why = HeldElsewhere(*s, sack);
-    return why == Why::None ? sg::Verdict::Run : Refuse(call.object, sack, why);
+    if (!s || !s->connected() || s->role() != coop::net::Role::Client || call.tag != kTagSack) return sg::Verdict::Run;
+    if (++g_sackRefused <= 5 || g_sackRefused % 100 == 0)
+        UE_LOGI("mirror_slot_entry: this client's drone does not take a sack -- the host's drone takes it (%llu refused)",
+                static_cast<unsigned long long>(g_sackRefused));
+    return sg::Verdict::Cancel;
 }
 
 }  // namespace
@@ -233,7 +223,7 @@ void Install(coop::net::Session* session) {
         g_reg[i] = sg::WatchName(*kEntries[i].row, kTagBase + i, &OnEntryPre, nullptr)
                        ? Reg::Registered : Reg::Refused;
     if (!sg::WatchName(kRowDroneSackOn, kTagSack, &OnSackPre, nullptr) || !sg::NameWatchLive(kRowDroneSackOn, kTagSack))
-        UE_LOGE("mirror_slot_entry: %ls::%ls is unwatched -- a client's drone takes a sack held elsewhere",
+        UE_LOGE("mirror_slot_entry: %ls::%ls is unwatched -- a client's drone takes sacks in its own world",
                 kRowDroneSackOn.Class(), kRowDroneSackOn.Name());
     else
         UE_LOGI("mirror_slot_entry: the drone's take of its sack is watched");
@@ -254,10 +244,11 @@ void Install(coop::net::Session* session) {
 uint64_t Refused() { return g_refused; }
 
 void OnDisconnect() {
-    if (g_refused || g_letRun)
-        UE_LOGI("mirror_slot_entry: session end -- %llu entries refused, %llu let run by the control",
-                static_cast<unsigned long long>(g_refused), static_cast<unsigned long long>(g_letRun));
-    g_refused = g_letRun = 0;
+    if (g_refused || g_letRun || g_sackRefused)
+        UE_LOGI("mirror_slot_entry: session end -- %llu entries refused, %llu let run by the control, %llu sack takes refused",
+                static_cast<unsigned long long>(g_refused), static_cast<unsigned long long>(g_letRun),
+                static_cast<unsigned long long>(g_sackRefused));
+    g_refused = g_letRun = g_sackRefused = 0;
 }
 
 }  // namespace coop::mirror_slot_entry

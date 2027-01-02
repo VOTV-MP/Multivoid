@@ -266,6 +266,11 @@ void OnConvert(const coop::net::PropConvertPayload& payload, int senderSlot);
 // null-mesh clump mirror at teardown. Game thread only; a no-op for null or dead.
 void ConsumeLocalActor(void* actor);
 
+// On a client, before the mod destroys a copy of a thing the host ends: what its game body must be told, or it answers
+// the end with a new thing of this peer's own (the drone's sack, ue_wrap/devices/drone). Every path by which the mod ends
+// a client's copy runs it: here and prop_lifecycle::DestroyLocalProp. Game thread.
+void EndingClientCopy(void* actor);
+
 namespace dev {   // called only from src/coop/dev/ (the act drills); compiled always, inert unless called
 // From now, count the PropDestroy messages from `slot` that name `a` or `b` (b may be kInvalidId), each eid on
 // its own, from zero. A message with eid 0 counts for the eid whose actor's key, read here at arm time, it

@@ -26,6 +26,8 @@
 #include "coop/element/quiescence_drain.h"    // ArmPendingDestroy (destroy-before-load capture)
 #include "coop/props/join_membership_sweep.h" // HasLoadTailQuiesced (steady-state vs load-tail gate for the defer)
 #include "coop/creatures/kerfur_entity.h"     // ForgetKerfurPropMirror (mirror teardown), ReleaseKerfurForEid (EndJudged)
+#include "coop/dev/guest_acts_red.h"          // [dev] the guest's acts drill's red arm
+#include "ue_wrap/devices/drone.h"            // MarkSackTaken (EndingClientCopy)
 #include "coop/voice/toy_voice_client.h"       // OnElementEnded: a repeater toy's voice entry
 #include "coop/net/session.h"                  // SendReliable (EndJudged)
 #include "coop/net/wire_key_util.h"
@@ -177,6 +179,7 @@ void DestroyResolvedLocalActor_(void* actor, const std::wstring& keyW,
     // GC), and a rooted pending-kill actor would leak its object-array slot forever. A harmless
     // no-op on a save-loaded native or a keyed prop.
     coop::trash_mirror::Unpin(actor);
+    EndingClientCopy(actor);
     R::CallFunction(actor, g_destroyActorFn, nullptr);
 }
 
@@ -443,7 +446,14 @@ void ConsumeLocalActor(void* actor) {
     // the root keeps it alive, a live orphan. The same release the authoritative destroy path
     // does; a no-op on an unpinned game native.
     coop::trash_mirror::Unpin(actor);
+    EndingClientCopy(actor);
     R::CallFunction(actor, g_destroyActorFn, nullptr);
+}
+
+void EndingClientCopy(void* actor) {
+    if (!actor || !coop::prop_element_tracker::SessionIsClient()) return;
+    if (coop::dev::guest_acts_red::Is("ghost")) return;
+    ue_wrap::drone::MarkSackTaken(actor);
 }
 
 // The echo-suppressed retire of the old rendering after a convert rebind (declared in
@@ -454,6 +464,7 @@ void DestroyEchoSuppressed(void* actor) {
     ClearAnyDriveFor(actor);
     if (ResolveDestroyFn()) {
         coop::prop_echo_suppress::MarkIncomingDestroy(actor);
+        EndingClientCopy(actor);
         R::CallFunction(actor, g_destroyActorFn, nullptr);
     } else {
         // Drop with a warning, as the other destroy paths do, not a silent no-op.

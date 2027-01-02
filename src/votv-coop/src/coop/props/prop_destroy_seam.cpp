@@ -30,6 +30,7 @@
 #include "coop/props/prop_echo_suppress.h"
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/record_bulk_sink.h"
+#include "coop/props/remote_prop.h"  // EndingClientCopy
 #include "coop/session/world_load_episode.h"
 #include "ue_wrap/engine/engine.h"  // IsChildActor
 #include "ue_wrap/core/game_thread.h"
@@ -302,6 +303,7 @@ void DestroyLocalProp(void* actor, bool deferred) {
         }
         // Marked before the destroy, so our own observer skips the broadcast.
         coop::prop_echo_suppress::MarkIncomingDestroy(target);
+        coop::remote_prop::EndingClientCopy(target);
         R::CallFunction(target, sDestroyFn, nullptr);
     };
     if (deferred) {

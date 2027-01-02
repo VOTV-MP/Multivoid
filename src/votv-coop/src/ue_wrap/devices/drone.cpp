@@ -438,6 +438,18 @@ bool DropSack(void* drone) {
     return fn && f.valid() && ue_wrap::Call(drone, f);
 }
 
+bool MarkSackTaken(void* actor) {
+    static R::BoolOffset s_taken{L"takenByDrone"};
+    void* const sackCls = object_index::ClassByName(L"prop_dronesack_C");
+    void* const cls = actor && sackCls ? R::ClassOf(actor) : nullptr;
+    if (!cls || !R::IsDescendantOfAny(cls, &sackCls, 1)) return false;
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!s_taken.Of(actor, off, mask)) return false;
+    static_cast<uint8_t*>(actor)[off] |= mask;
+    return true;
+}
+
 void RepointContainer(void* drone) {
     if (!drone || !EnsureFxResolved() || g_containerOff < 0) return;
     // openPropInv(container) reads the mirror drone's OWN container@0x04F8, which the suppressed tick

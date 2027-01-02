@@ -421,7 +421,9 @@ static void RunDivergenceSweep_(void* localPlayer) {
             const int hostHas = coop::snapshot_census::HostCountForClass(c);
             const auto cit = claimedByClass.find(c);
             const int claimedOfC = (cit == claimedByClass.end()) ? 0 : cit->second;
-            if (hostHas > 0 && claimedOfC < hostHas) {
+            // Not the drone's sack: no save carries it, each machine's own load makes one (drone_C::loadData), so a
+            // sack the host named no copy of is this load's second one, not an expression the snapshot missed.
+            if (hostHas > 0 && claimedOfC < hostHas && c != L"prop_dronesack_C") {
                 ++floorKeptByClass[c];   // incomplete snapshot for class c -> KEEP, do not doom
                 continue;
             }

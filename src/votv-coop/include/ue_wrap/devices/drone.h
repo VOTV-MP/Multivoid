@@ -130,6 +130,10 @@ bool IsSackVisible(void* drone, bool& visible);
 // False when the call did not dispatch. Game thread.
 bool DropSack(void* drone);
 
+// A copy of the drone's sack that is about to be destroyed by us: its `takenByDrone` is written true, without which its
+// ReceiveDestroyed spawns a new sack at the drone. False for any other actor. Game thread.
+bool MarkSackTaken(void* actor);
+
 // CLIENT mirror: point the mirror drone's container field at the already-prop-mirrored cargo
 // container (Aprop_inventoryContainer_drone_C) so openPropInv opens it. Idempotent. Game thread.
 void RepointContainer(void* drone);

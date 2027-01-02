@@ -434,3 +434,5 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_own_roll.inc"
 // The virus signal screens' drill: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_virus.inc"
+// The guest's acts drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_guest_acts.inc"
