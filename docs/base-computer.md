@@ -295,6 +295,9 @@ stored profile, in the same file; a joiner's starts where the host hands the pro
 for a file written without one from the money records of the stored profile. It ends when the world changes. A host
 with no guest runs none of it `[?]`.
 
+`[?]` `coop/dev/money_drill` (`money_drill=ways|restart`, `rig: VERDICT money`; `restart` with the rig's rehost; reds
+`money_counts_red=open|nofield|noback|keep_reserved`), and `vending_drill=staged` for a coin the host never saw.
+
 ### The loose parts
 
 The base computer's case, keyboard, mouse, speaker and ZIP slot are loose props that the game builds as

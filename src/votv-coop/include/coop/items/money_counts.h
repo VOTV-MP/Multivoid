@@ -93,6 +93,13 @@ void RunSelftest();
 namespace dev {
 // [dev] The red arm `money_counts_red` is `token`.
 bool Red(const char* token);
+// [dev] A drill's reads on the host: how many of `name` the count holds for the slot's player, how many refusals it has said
+// and how many key-only destroys of a guest it was asked to name (a prop placed and taken back).
+uint32_t Count(uint8_t slot, const std::wstring& name);
+uint32_t Refusals();
+uint32_t KeyOnlyTakes();
+// [dev] Told by the seam of each key-only destroy it was asked about.
+void NoteKeyOnlyTake();
 }  // namespace dev
 
 }  // namespace coop::money_counts

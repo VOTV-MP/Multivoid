@@ -4,8 +4,8 @@
 CFG_ENUM(atm_drill, "atm_drill", "dev", "off", "off|withdraw|deposit|twice|forge|stow|busy|short", "VOTVCOOP_ATM_DRILL",
     "Drill (the host and client 1; `rig: VERDICT atm`): a client's ATM use is the host's. Slot 1 walks to the nearest "
     "ATM. withdraw -- two 100-point bills from the screen: the host must run the withdrawal, take its price, and "
-    "both bills must stand by the ATM. deposit -- the screen's first bill held and used on "
-    "the ATM: the host must pay it. twice -- the same bill asked twice at once: agreed once. forge -- a withdrawal whose "
+    "both bills must stand by the ATM. deposit -- the screen's first bill, stood by the host and taken by slot 1, used "
+    "on the ATM: the host must pay it. twice -- the same bill asked twice at once: agreed once. forge -- a withdrawal whose "
     "bill list is not the host's: the host must refuse it. stow -- the bill put away as it is asked: agreed, nothing "
     "paid. busy -- two withdrawals in one tick: one run, one refused. short -- a withdrawal over the balance: refused. "
     "It MUTATES the world (the balance, the bills, the pockets).")

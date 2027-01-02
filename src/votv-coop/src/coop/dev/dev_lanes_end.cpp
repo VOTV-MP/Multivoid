@@ -76,6 +76,7 @@
 #include "coop/dev/late_join_drill.h"  // [dev] the bind wait's tallies per kind, on a joiner once its join is idle
 #include "coop/dev/cord_pos_drill.h"  // [dev] a corded maker that binds on a joiner keeps the floor while hidden
 #include "coop/dev/atm_drill.h"          // [dev] a client's ATM use is the host's
+#include "coop/dev/money_drill.h"        // [dev] what the host counts of a guest's money items
 #include "coop/dev/award_drill.h"  // [dev] an award pays once per save, whoever completes it
 #include "coop/dev/coffee_drill.h"  // [dev] the coffee devices pressed on a client and the maker's state, judged by the host's word
 #include "coop/dev/grid_drill.h"  // [dev] the power grid: a client's presses and repair, the host's break and lockout
@@ -367,6 +368,7 @@ void EndSession() {
     coop::dev::cord_drill::OnDisconnect();  // [dev] the client's steps start over; the host keeps its cast for a rejoin after its seven arms
     coop::dev::cord_pos_drill::OnDisconnect();  // [dev] both roles start over
     coop::dev::atm_drill::OnDisconnect();  // [dev] a session's steps belong to it
+    coop::dev::money_drill::OnDisconnect();  // [dev] the client's run of a second host starts here; the host's legs end
     coop::dev::award_drill::OnDisconnect();  // [dev] a session's steps belong to it
     coop::dev::coffee_drill::OnDisconnect();  // [dev] the client's steps start over; the host keeps its cast for a rejoin after its five arms
     coop::dev::grid_drill::OnDisconnect();  // [dev] the panel and the legs belong to one world

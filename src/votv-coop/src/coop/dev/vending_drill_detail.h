@@ -14,7 +14,7 @@ namespace coop::dev::vending_drill::detail {
 
 inline constexpr const char* kTag = "vending";
 
-enum class Arm : uint8_t { Off, Coin, Buy, Join, Refused, RecordGate };
+enum class Arm : uint8_t { Off, Coin, Buy, Join, Refused, RecordGate, Staged };
 
 // The words of the DevDrillMarker lane (tag kVending). The host's first word of a life is the machine's element id, its second the
 // coin's; every other word is a control below, or (high bit set) data. An element id is above every control.
@@ -26,6 +26,7 @@ inline constexpr uint32_t kRefusedOther = 7;   // host to client: it refused the
 inline constexpr uint32_t kPlaced = 8;         // host to client, second word of the join arm: the machine named is one the level places
 inline constexpr uint32_t kRecordGate = 9;    // host to client, second word of the recordgate arm: forge a record of the machine now
 inline constexpr uint32_t kForged = 10;        // client to host: the forged record was sent
+inline constexpr uint32_t kRefusedUncounted = 11;  // host to client: it refused the coin, counting none of that name for the asker
 inline constexpr uint32_t kControlMax = 16;
 inline constexpr uint32_t kData = 0x80000000u;  // data word: kData | balance << 8 | the item's stock
 

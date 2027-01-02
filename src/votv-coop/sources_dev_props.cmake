@@ -15,6 +15,9 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/break_blast_drill.cpp
     src/coop/dev/chair_drill.cpp
     src/coop/dev/atm_drill.cpp
+    src/coop/dev/atm_drill_acts.cpp
+    src/coop/dev/money_drill.cpp
+    src/coop/dev/money_drill_client.cpp
     src/coop/dev/award_drill.cpp
     src/coop/dev/charger_drill.cpp
     src/coop/dev/charger_drill_guest.cpp

@@ -5,6 +5,8 @@
 
 #include "vending_drill_detail.h"
 
+#include "atm_drill_acts.h"  // TakeByHand: the player's own pickup (co-located private header)
+
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/element/registry.h"
@@ -34,6 +36,7 @@
 
 namespace coop::dev::vending_drill::detail {
 
+namespace AA  = coop::dev::atm_drill_acts;
 namespace DM  = coop::dev::drill_marker;
 namespace VS  = coop::prop_act_vending;
 namespace HB  = coop::hand_item;
@@ -177,14 +180,23 @@ void StartWalk() {
     Go(CSt::Walk);
 }
 
-// The coin into the player's hand slot.
-void TakeCoin(void*) {
-    // The coin goes into the hand slot, not into the arms: the hold slot is written and the game's own updateHold spawns the
-    // hotbar view actor, the pair a player's pick of an item ends in. `Hold Object` is the physical carry and left the hand empty.
-    const wchar_t* const name = CurrentArm() == Arm::Refused ? kBadCoin : kCoin;
-    if (!drill_hand::TakeIntoHandNow(name, L"prop_C"))
-        return Invalid("the hand did not take '%ls': the hold slot write or updateHold was refused", name);
-    Fact("the hand took '%ls' (hold slot written, updateHold run)", name);
+// The coin into the player's hand: the host's coin by the client's own pickup, which the host counts. The staged arm instead
+// writes a coin of the same name into the hand slot, which the host never saw.
+void TakeCoin(void* me) {
+    if (CurrentArm() == Arm::Staged) {
+        if (!drill_hand::TakeIntoHandNow(kCoin, L"prop_C"))
+            return Invalid("the hand did not take '%ls': the hold slot write or updateHold was refused", kCoin);
+        Fact("the hand took a '%ls' the host never saw (hold slot written, updateHold run)", kCoin);
+        Go(CSt::HoldWait);
+        return;
+    }
+    void* const coin = coop::element::LivePropActor(static_cast<coop::element::ElementId>(g_coinEid));
+    if (!coin) {
+        Late("the coin's mirror is gone before it was taken", kBoundMs);
+        return;
+    }
+    if (!AA::TakeByHand(me, coin)) return Invalid("the client's own pickup did not run on the coin's mirror");
+    Fact("taking the coin mirror eid=%u by the player's own pickup", g_coinEid);
     Go(CSt::HoldWait);
 }
 
@@ -246,6 +258,18 @@ void JudgeAnswer(void* me) {
             if (kept) return Fail("the coin stayed in hand: the host raised the balance and did not grant it");
             return Invalid("the host withheld the grant and the coin is gone");
         }
+        if (CurrentArm() == Arm::Staged) {
+            if (!ReadMachine(Machine(), v)) return Invalid("the machine's copy does not read");
+            if (!kept) return Fail("the coin the host never saw was lost on its refusal");
+            if (v.balance != g_viewBefore.balance)
+                return Fail("the balance moved to %d though the host refused the coin", v.balance);
+            if (PeerSaid(kRefusedUncounted))
+                return Pass("a coin the host never saw is refused as not counted: the balance is unchanged, the coin in hand");
+            if (PeerSaid(kRefusedNoRise) || PeerSaid(kRefusedOther)) return Invalid("the host refused the coin by another check");
+            Late("the host never said why it refused the coin", kBoundMs);
+            return;
+        }
+        if (PeerSaid(kRefusedUncounted)) return Fail("the host counts no coin the player took from its world");
         if (CurrentArm() != Arm::Refused) {
             if (PeerSaid(kRefusedNoRise) || PeerSaid(kRefusedOther)) return Invalid("the host refused the coin (see its log)");
             Late("the host never said why it refused the coin", kBoundMs);
@@ -266,6 +290,7 @@ void JudgeAnswer(void* me) {
     }
     if (c.grantsApplied > g_before.grantsApplied) {
         if (CurrentArm() == Arm::Refused) return Fail("the host took a coin whose name the machine does not know");
+        if (CurrentArm() == Arm::Staged) return Fail("the host took a coin it never saw: the balance rose");
         if (!ReadMachine(Machine(), v)) return Invalid("the machine's copy does not read");
         Fact("the grant applied: the coin is %s, the copy's balance %d, at the grant %d", kept ? "in hand" : "gone", v.balance, c.lastGrantBalance);
         if (kept) return Fail("the coin stayed in hand after the grant");

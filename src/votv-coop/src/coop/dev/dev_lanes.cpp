@@ -95,6 +95,7 @@
 #include "coop/dev/late_join_drill.h"  // [dev] the bind wait's tallies per kind, on a joiner once its join is idle
 #include "coop/dev/cord_pos_drill.h"  // [dev] a corded maker that binds on a joiner keeps the floor while hidden
 #include "coop/dev/atm_drill.h"          // [dev] a client's ATM use is the host's
+#include "coop/dev/money_drill.h"        // [dev] what the host counts of a guest's money items
 #include "coop/dev/award_drill.h"  // [dev] an award pays once per save, whoever completes it
 #include "coop/dev/coffee_drill.h"  // [dev] the coffee devices pressed on a client and the maker's state, judged by the host's word
 #include "coop/dev/grid_drill.h"  // [dev] the power grid: a client's presses and repair, the host's break and lockout
@@ -352,6 +353,7 @@ void Install(coop::net::Session& session) {
     coop::dev::cord_drill::Install(&session);  // [dev] the cord drill (no-op unless cord_drill is set)
     coop::dev::cord_pos_drill::Install(&session);  // [dev] the late-mirror drill (no-op unless cord_pos_drill is set)
     coop::dev::atm_drill::Install(&session);  // [dev] the ATM drill (no-op unless atm_drill is set)
+    coop::dev::money_drill::Install(&session);  // [dev] the money count drill (no-op unless money_drill is set)
     coop::dev::award_drill::Install(&session);  // [dev] the awards drill (no-op unless award_drill is set)
     coop::dev::coffee_drill::Install(&session);  // [dev] the coffee drill (no-op unless coffee_drill is set)
     coop::dev::prop_act_drill::Install(&session);  // [dev] the act drill's phase says it is armed (no-op unless prop_act_drill is set)
@@ -584,6 +586,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::cord_drill::Tick();  // [dev] the cord drill (a latched read when off)
     coop::dev::cord_pos_drill::Tick();  // [dev] the late-mirror drill (a latched read when off)
     coop::dev::atm_drill::Tick();  // [dev] the ATM drill (a latched read when off)
+    coop::dev::money_drill::Tick();  // [dev] the money count drill (a latched read when off)
     coop::dev::award_drill::Tick();  // [dev] the awards drill (a latched read when off)
     coop::dev::coffee_drill::Tick();  // [dev] the coffee drill (a latched read when off)
     coop::dev::grid_drill::Tick(&session);  // [dev] the power grid drill (a latched read when off)

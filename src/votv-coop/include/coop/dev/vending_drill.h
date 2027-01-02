@@ -1,7 +1,8 @@
 // coop/dev/vending_drill.h -- [dev] a vending machine's coins, buys and stock are the host's, a family of prop_act
-// (coop/props/prop_act_vending) (`[dev] vending_drill=coin|buy|join|refused|recordgate` on both peers; VOTVCOOP_VENDING_DRILL). The
-// host spawns a machine, powers it, writes one item's stock and price and spawns a pmoney_c_1 coin; the client's director walks it to
-// the coin, its hand slot takes it (hold slot, updateHold) and it uses it on the machine's mirror. Each arm says
+// (coop/props/prop_act_vending) (`[dev] vending_drill=coin|buy|join|refused|recordgate|staged` on both peers;
+// VOTVCOOP_VENDING_DRILL). The host spawns a machine, powers it, writes one item's stock and price and spawns a pmoney_c_1 coin;
+// the client's director walks it to the coin, its player takes it by its own pickup (so the host counts it) and it uses it on the
+// machine's mirror. staged -- the hand is given a coin the host never saw: refused as not counted. Each arm says
 // `rig: VERDICT vending ...` where the host's answer is applied (its state comes ahead of it on the one ordered lane):
 //   coin -- the grant destroys the asked coin and the copy's balance is the host's (red vending_grant_off: the host answers the coin
 //   as refused, the coin stays in hand, FAIL). buy -- stock and balance each fall by one buy (red prop_act_state_off on the host: the

@@ -80,8 +80,10 @@ void AddFromContainerTake(uint8_t slot, const SR::SaveRecord& record) {
 }
 
 std::wstring NameUnderKey(const std::wstring& key) {
+    if (key.empty()) return {};
+    dev::NoteKeyOnlyTake();
     // [dev] the noback red: a prop a guest placed and took back is not counted again.
-    if (key.empty() || dev::Red("noback")) return {};
+    if (dev::Red("noback")) return {};
     void* const actor = coop::prop_key_index::Find(key);
     return actor ? ue_wrap::prop::GetPropNameString(actor) : std::wstring();
 }

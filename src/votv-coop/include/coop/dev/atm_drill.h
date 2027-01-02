@@ -3,8 +3,9 @@
 //   withdraw  two 100-point bills from the screen: run on the host, their price taken once, the screen's own debit cancelled
 //             on the client, both bills stand by the ATM and its two lines are sent to slot 1 (reds atm_intent_off: it runs on the
 //             client's copy alone; requester_feedback_off: the lines stay on the host).
-//   deposit   the screen's first bill, held and used on the ATM: the ATM's own deposit pays it on the host (red
-//             atm_intent_off).
+//   deposit   the screen's first bill, which the host stands beside the stand and slot 1 takes by its own pickup (so the
+//             host counts it), used on the ATM: the ATM's own deposit pays it on the host (red atm_intent_off). twice and
+//             stow take theirs the same way.
 //   twice     the same, asked a second time under a number of its own: paid once, the second refused (red atm_spend_off).
 //   forge     a withdrawal whose bill list is not the host's: refused for that, and no other, and heard (red
 //             atm_list_check_off: it runs).

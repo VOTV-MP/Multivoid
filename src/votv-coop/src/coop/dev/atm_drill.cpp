@@ -2,11 +2,14 @@
 
 #include "coop/dev/atm_drill.h"
 
+#include "atm_drill_acts.h"        // the ATM, the stand, the held item's use, the pickup (co-located private header)
+#include "coffee_drill_detail.h"   // SpawnProp: a thing the host stands in its world
+
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/director/director.h"   // StartBackgroundWalk: the walk to the ATM
 #include "coop/dev/drill_chat.h"
-#include "coop/dev/drill_hand.h"
+#include "coop/element/registry.h"
 #include "coop/items/atm_intent.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -19,7 +22,6 @@
 #include "coop/session/rig_verdict.h"
 
 #include "ue_wrap/actors/inventory.h"           // the pockets a put-away bill joins
-#include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/fname_utils.h"
@@ -28,14 +30,13 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/devices/atm.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_player_verbs.h"  // simulateDrop: the game's put-away of the held item
 #include "ue_wrap/world/economy.h"
 
 #include <atomic>
-#include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -45,6 +46,7 @@ namespace coop::dev::atm_drill {
 namespace {
 
 namespace A  = ue_wrap::atm;
+namespace AA = coop::dev::atm_drill_acts;
 namespace AI = coop::atm_intent;
 namespace DC = coop::dev::drill_chat;
 namespace E  = ue_wrap::engine;
@@ -60,8 +62,8 @@ constexpr const char* kH = "[ATM-DRILL] H ";
 constexpr uint64_t kStepBoundMs = 180000;
 constexpr int32_t kFund = 5000;          // the host's balance is raised by this before a withdrawal
 constexpr int32_t kBillPrice = 100;      // the withdrawal counts two of the bill priced this
-constexpr float kStandCm = 100.f;        // the stand is this far out from the bill slot
 constexpr int kWalkDeadlineS = 120;
+constexpr float kBillSideCm = 40.f;      // the host stands the deposit's bill this far beside the stand
 constexpr int32_t kShortBalance = 150;   // the short arm's host balance, under the two bills' price
 constexpr uint32_t kTwiceNonce = 0x7FFF0001u;   // the second ask's own number; the lane's start at 1
 
@@ -93,6 +95,10 @@ AI::Counts g_base{};           // this peer's ATM counts when the arm's act bega
 int32_t g_points = 0;          // the host's balance when the arm's act began
 int g_bills = 0;               // the kBillPrice bills standing by the ATM then
 int32_t g_records = 0;         // slot 1's pocket records before the put-away
+std::wstring g_billName;       // the bill the deposit's arms take from the host's world
+
+// The arms that put a bill on the ATM: the host stands it, slot 1 takes it by its own pickup.
+bool TakesABill() { return TheMode() == Mode::Deposit || TheMode() == Mode::Twice || TheMode() == Mode::Stow; }
 
 void Next(int step) {
     g_step = step;
@@ -112,51 +118,6 @@ void Ends(RV::Outcome o, const char* why) {
 // The host's wait on an arm the client ended.
 bool ClientEnded() { return DC::SeenHas(std::string(kC) + "end"); }
 void Say(const char* who, const std::string& what) { DC::Say(std::string(who) + what); }
-
-// The ATM nearest `from`, from the object index.
-struct Nearest {
-    ue_wrap::FVector from;
-    void* best;
-    float d2;
-};
-void* NearestAtm(const ue_wrap::FVector& from) {
-    void* const cls = ue_wrap::object_index::ClassByName(L"atm_C");
-    if (!cls) return nullptr;
-    Nearest n{from, nullptr, 1e12f};
-    ue_wrap::object_index::ForEachInstanceOfKind(cls, [](void* ctx, void* obj, int32_t) {
-        auto* const q = static_cast<Nearest*>(ctx);
-        ue_wrap::FVector at{};
-        if (!A::IsAtm(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__") || !E::TryGetActorLocation(obj, at)) return;
-        if (at.X == 0.f && at.Y == 0.f && at.Z == 0.f) return;   // an ATM with no place in the world (not the level's)
-        const float d2 = (at.X - q->from.X) * (at.X - q->from.X) + (at.Y - q->from.Y) * (at.Y - q->from.Y);
-        if (d2 < q->d2) {
-            q->d2 = d2;
-            q->best = obj;
-        }
-    }, &n);
-    return n.best;
-}
-
-// Out from the ATM's bill slot (withdraw_loc), on the side away from the machine.
-ue_wrap::FVector StandOf(void* atm) {
-    ue_wrap::FVector at{}, slot{};
-    E::TryGetActorLocation(atm, at);
-    slot = at;
-    const int32_t os = R::FindPropertyOffset(R::ClassOf(atm), L"withdraw_loc");
-    void* const comp = os >= 0 ? *reinterpret_cast<void* const*>(static_cast<uint8_t*>(atm) + os) : nullptr;
-    if (comp) E::TryGetComponentLocation(comp, slot);
-    float fx = slot.X - at.X, fy = slot.Y - at.Y;
-    const float fl = std::sqrt(fx * fx + fy * fy);
-    if (fl < 1.f) {
-        const ue_wrap::FVector f = E::GetActorForwardVector(atm);
-        fx = f.X;
-        fy = f.Y;
-    } else {
-        fx /= fl;
-        fy /= fl;
-    }
-    return ue_wrap::FVector{slot.X + fx * kStandCm, slot.Y + fy * kStandCm, at.Z + 20.f};
-}
 
 // The screen's index of the bill priced kBillPrice, -1 when none reads; its list in `bills`.
 int32_t PickBill(void* screen, std::vector<A::Bill>& bills) {
@@ -217,24 +178,19 @@ bool SendAgain(N::Session& s, void* atm) {
     return s.SendReliableToSlot(0, N::ReliableKind::AtmAsk, &p, sizeof(p));
 }
 
-// The first bill name of the screen's list, into the hand (the hold slot and the game's updateHold).
-bool HoldBill(void* atm) {
+// The first bill name of the screen's list.
+bool FirstBill(void* atm, std::wstring& name) {
     std::vector<A::Bill> bills;
     if (!A::ReadScreenBills(A::Screen(atm), bills, N::kAtmMaxBills) || bills.empty()) return false;
-    const std::wstring name = R::ToString(bills[0].name);
-    UE_LOGI("%sclient: the hand takes the bill '%ls'", kHead, name.c_str());
-    return coop::dev::drill_hand::TakeIntoHandNow(name.c_str(), L"prop_C");
+    name = R::ToString(bills[0].name);
+    return true;
 }
 
 bool UseHeldBill(void* atm, void* me) {
-    void* const hand = coop::hand_item::LocalHandActor();
-    const int32_t off = R::FindPropertyOffset(R::ClassOf(me), L"holding_name");
-    ue_wrap::FVector at{};
-    if (!hand || off < 0 || !E::TryGetActorLocation(atm, at)) return false;
-    R::FName held;
-    std::memcpy(&held, static_cast<const char*>(me) + off, sizeof(held));
-    g_bill.Set(hand);
-    return ue_wrap::prop_use::CallPlayerUsedOn(atm, me, nullptr, at, nullptr, hand, held);
+    void* used = nullptr;
+    const bool ran = AA::UseHeld(atm, me, &used);
+    if (used) g_bill.Set(used);
+    return ran;
 }
 
 void ClientTick(N::Session& s, void* me) {
@@ -244,10 +200,10 @@ void ClientTick(N::Session& s, void* me) {
         if (!coop::net_pump::IsWorldSettled()) return;
         ue_wrap::FVector mine{};
         E::TryGetActorLocation(me, mine);
-        void* const atm = NearestAtm(mine);
+        void* const atm = AA::NearestAtm(mine);
         if (!atm) return Ends(RV::Outcome::Invalid, "no ATM in this world");
         g_atm.Set(atm);
-        const ue_wrap::FVector stand = StandOf(atm);
+        const ue_wrap::FVector stand = AA::StandOf(atm);
         g_walk = coop::director::StartBackgroundWalk(stand, 80.f, kWalkDeadlineS);
         if (!g_walk) return Ends(RV::Outcome::Invalid, "the walk to the ATM did not start");
         UE_LOGI("%sclient: walking from (%.0f,%.0f,%.0f) to the stand (%.0f,%.0f,%.0f) of the ATM %ls", kHead, mine.X,
@@ -286,9 +242,25 @@ void ClientTick(N::Session& s, void* me) {
             Say(kC, "pressed");
             return Next(9);
         }
-        if (!HoldBill(atm)) return Ends(RV::Outcome::Invalid, "the hand did not take a bill");
-        return Next(4);
+        // The bill the host stood in its world: the client's own pickup takes it, so the host counts it for slot 1.
+        if (!DC::SeenRestOf(std::string(kH) + "bill ", &rest)) return Ends(RV::Outcome::Invalid, "the host named no bill");
+        void* const bill = coop::element::LivePropActor(
+            static_cast<coop::element::ElementId>(std::strtoul(rest.c_str(), nullptr, 10)));
+        if (!bill) {
+            if (Expired()) Ends(RV::Outcome::Invalid, "this copy has no mirror of the host's bill");
+            return;
+        }
+        if (!FirstBill(atm, g_billName)) return Ends(RV::Outcome::Invalid, "the screen's bill list does not read");
+        UE_LOGI("%sclient: the hand takes the host's bill '%ls'", kHead, g_billName.c_str());
+        if (!AA::TakeByHand(me, bill)) return Ends(RV::Outcome::Invalid, "the bill could not be taken");
+        return Next(10);
     }
+    case 10:
+        if (!AA::HandHolds(me, g_billName)) {
+            if (Expired()) Ends(RV::Outcome::Invalid, "the bill never reached the hand");
+            return;
+        }
+        return Next(4);
     case 3: {   // the withdrawal: asked of the host (this copy's withdraw cancelled), or run here, busy and idle again
         void* const atm = g_atm.Get();
         const bool busy = atm && A::IsBusy(atm);
@@ -488,7 +460,7 @@ void HostTick() {
             void* const body = rp ? rp->GetActor() : nullptr;
             ue_wrap::FVector at{};
             if (!body || !E::TryGetActorLocation(body, at)) return;
-            g_atm.Set(NearestAtm(at));
+            g_atm.Set(AA::NearestAtm(at));
             if (g_atm.Alive()) g_bills = BillsBy(g_atm.Get());
             UE_LOGI("%shost: slot 1 stands at (%.0f,%.0f,%.0f); bills by the ATM %d", kHead, at.X, at.Y, at.Z, g_bills);
         }
@@ -502,9 +474,29 @@ void HostTick() {
             return Ends(RV::Outcome::Invalid, "the balance could not be put under the price");
         g_base = AI::Read();
         g_heard = RF::CountsNow();
+        if (TakesABill()) {
+            void* const atm = g_atm.Get();
+            if (!atm || !FirstBill(atm, g_billName)) return Ends(RV::Outcome::Invalid, "the screen's bill list does not read");
+            g_bill.Set(coop::dev::coffee_drill::detail::SpawnProp(L"prop_C", AA::SpotBy(atm, 0.f, kBillSideCm, 30.f),
+                                                                 g_billName.c_str()));
+            if (!g_bill.Get()) return Ends(RV::Outcome::Invalid, "the host's bill did not spawn");
+            return Next(3);
+        }
         Say(kH, "ready");
         return Next(1);
     case 1: return HostJudge();
+    case 3: {   // the bill's element id, which the client's copy is found by
+        void* const bill = g_bill.Get();
+        if (!bill) return Ends(RV::Outcome::Invalid, "the host's bill is gone before it was taken");
+        const auto eid = coop::element::Registry::Get().EidForActor(bill);
+        if (eid == coop::element::kInvalidId) {
+            if (Expired()) Ends(RV::Outcome::Invalid, "the host's bill never took an element id");
+            return;
+        }
+        Say(kH, "bill " + std::to_string(static_cast<uint32_t>(eid)));
+        Say(kH, "ready");
+        return Next(1);
+    }
     case 2: {   // the ATM idle again: both bills it made stand in the host's world
         void* const atm = g_atm.Get();
         if (!atm) return Ends(RV::Outcome::Invalid, "the ATM is gone");
@@ -556,6 +548,7 @@ void OnDisconnect() {
     g_points = 0;
     g_bills = 0;
     g_records = 0;
+    g_billName.clear();
 }
 
 }  // namespace coop::dev::atm_drill

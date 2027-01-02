@@ -34,6 +34,8 @@ namespace PS = coop::player_profile_store;
 N::Session* g_session = nullptr;
 detail::Book g_book;
 bool g_registered = false;
+uint32_t g_refusals = 0;      // [dev] read by a drill
+uint32_t g_keyOnlyTakes = 0;  // [dev] read by a drill
 
 bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
 
@@ -66,6 +68,7 @@ void NoteChange(detail::Purse& purse, uint8_t slot, char sign, const std::wstrin
 
 // The one line of a refusal by the count: what, how many, which way, and what came and went before it.
 void SayRefusal(detail::Purse& purse, uint8_t slot, const std::wstring& name, const char* way) {
+    ++g_refusals;
     UE_LOGW("money_counts: REFUSED slot %u '%ls' for %s: the host counts %u, %u of them reserved; last: %s",
             static_cast<unsigned>(slot), name.c_str(), way, static_cast<unsigned>(purse.Count(name)),
             static_cast<unsigned>(purse.Count(name) - purse.Free(name)), purse.Lines().c_str());
@@ -212,7 +215,8 @@ void ReturnReserved(uint8_t slot, const char* why) {
     if (!purse) return;
     const std::wstring name = purse->Reserved();
     if (purse->ReturnReserved())
-        UE_LOGI("money_counts: slot %u's reserved '%ls' is the player's again (%s)", static_cast<unsigned>(slot), name.c_str(), why);
+        UE_LOGI("money_counts: slot %u's reserved '%ls' is the player's again (%s)", static_cast<unsigned>(slot),
+                name.c_str(), why);
 }
 
 void Install(N::Session* session) {
@@ -242,6 +246,16 @@ bool Red(const char* token) {
     static const std::string red = coop::config::ResolveEnum(::coop::config_registry::rows::money_counts_red);
     return red == token;
 }
+
+uint32_t Count(uint8_t slot, const std::wstring& name) {
+    const std::wstring key = detail::MoneyKey(name);
+    detail::Purse* const purse = key.empty() ? nullptr : PurseOf(slot);
+    return purse ? purse->Count(key) : 0u;
+}
+
+uint32_t Refusals() { return g_refusals; }
+uint32_t KeyOnlyTakes() { return g_keyOnlyTakes; }
+void NoteKeyOnlyTake() { ++g_keyOnlyTakes; }
 
 }  // namespace dev
 

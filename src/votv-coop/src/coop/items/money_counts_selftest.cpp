@@ -46,7 +46,8 @@ void Names() {
 void InAndOut() {
     Purse p;
     Check(p.Count(kOne) == 0 && !p.Spend(kOne), "an empty count spends");
-    Check(p.Add(kOne) && p.Add(kOne) && p.Add(kFive) && p.Count(kOne) == 2 && p.Count(kFive) == 1, "two of one name, one of another");
+    Check(p.Add(kOne) && p.Add(kOne) && p.Add(kFive) && p.Count(kOne) == 2 && p.Count(kFive) == 1,
+          "two of one name, one of another");
     Check(p.Spend(kOne) && p.Count(kOne) == 1, "one unit off");
     Check(p.Spend(kOne) && p.Count(kOne) == 0, "the last unit off");
     Check(!p.Spend(kOne) && p.Count(kOne) == 0, "the count went below zero");

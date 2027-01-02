@@ -64,7 +64,8 @@ struct Arr {
 Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::vending_drill);
-        return v == "coin" ? Arm::Coin : v == "buy" ? Arm::Buy : v == "join" ? Arm::Join : v == "refused" ? Arm::Refused : v == "recordgate" ? Arm::RecordGate : Arm::Off;
+        return v == "coin" ? Arm::Coin : v == "buy" ? Arm::Buy : v == "join" ? Arm::Join : v == "refused" ? Arm::Refused
+               : v == "recordgate" ? Arm::RecordGate : v == "staged" ? Arm::Staged : Arm::Off;
     }();
     return arm;
 }

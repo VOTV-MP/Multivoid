@@ -111,15 +111,17 @@ void PickPlaced() {
     Go(HS::WaitPlaced);
 }
 
-// The coin beside the machine, on the side the host's forward does not point: the client's director walks to it.
+// The coin beside the machine, on the side the host's forward does not point: the client's director walks to it and its
+// player takes it. The refused arm's is the name the machine's verb does not know, so the host counts it for the asker.
 void SpawnCoin(void* machine) {
     void* const me = coop::players::Registry::Get().Local();
     ue_wrap::FVector at{};
     if (!E::TryGetActorLocation(machine, at) || !me) return;
     const ue_wrap::FVector fwd = E::GetActorForwardVector(me);
     const float d = kNearCm;
-    g_coin.Set(CD::SpawnProp(L"prop_C", ue_wrap::FVector{at.X - fwd.Y * d, at.Y + fwd.X * d, at.Z + 50.f}, L"pmoney_c_1"));
-    Fact("spawned a pmoney_c_1 coin %.0f cm from the machine (spawned %d)", d, g_coin.Get() ? 1 : 0);
+    const wchar_t* const name = CurrentArm() == Arm::Refused ? kBadCoin : kCoin;
+    g_coin.Set(CD::SpawnProp(L"prop_C", ue_wrap::FVector{at.X - fwd.Y * d, at.Y + fwd.X * d, at.Z + 50.f}, name));
+    Fact("spawned a '%ls' coin %.0f cm from the machine (spawned %d)", name, d, g_coin.Get() ? 1 : 0);
     Go(HS::WaitCoin);
 }
 
@@ -175,10 +177,12 @@ void SayWithheld(coop::net::Session& s) {
     }
     if (!g_refusedSaid && c.refused > 0) {
         g_refusedSaid = true;
-        // The reason the host refused: the machine's own verb giving no balance for the coin is the coin rule; any other check is not.
-        const uint32_t word = c.noRise > 0 ? kRefusedNoRise : kRefusedOther;
+        // The reason the host refused: it counts no such coin for the asker, or the machine's own verb gave no balance for it (the
+        // coin rule); any other check is neither.
+        const uint32_t word = c.uncounted > 0 ? kRefusedUncounted : c.noRise > 0 ? kRefusedNoRise : kRefusedOther;
         DM::SendToSlot(s, 1, DM::Tag::kVending, word);
-        Fact("the host refused the client's ask (refused %u, by the machine's own verb %u) -- told the client", c.refused, c.noRise);
+        Fact("the host refused the client's ask (refused %u, not counted %u, by the machine's own verb %u) -- told the client",
+             c.refused, c.uncounted, c.noRise);
     }
 }
 
