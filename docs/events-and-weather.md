@@ -313,8 +313,8 @@ host's copy sees a client's puppet, a `mainPlayer_C`, as it sees its own player:
 ran the host's box and the obelisk fell on every peer (measured on the fork's build). A box whose row is replayed on
 clients is armed there too, and the dropped Ariral gun's (day 24, `TB_event_arirToe`) then ran on the client's copy as
 well, leaving that client a gun of its own beside the host's. A client's own copy of a box listed in
-`coop/world/event_box_authority` is refused, so only the host's runs. `[V]` on the fork's build of the same change:
-slot 1's walk-in into its own garage box left it a gun nobody else had; after, its box was refused and it had none.
+`coop/world/event_box_authority` is refused, so only the host's runs: the gun's, the Ariral ship's and the obelisk's, which a save
+taken between the box's arming and the host's walk-in armed on a joiner too `[RD]`. The gun's `[V]` on the fork's build: slot 1's own box left it a gun nobody else had; after, it was refused and it had none.
 
 The teleport chamber's trigger (`trigger_tpChamberSpawn_C`) also runs on every machine that sees the walk-in: 43 s on it
 makes the chamber, which makes its gravity gun, shakes and flashes the screen and cuts the power. Each client's run left it

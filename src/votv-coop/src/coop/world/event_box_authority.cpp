@@ -35,6 +35,7 @@ constexpr const wchar_t* kChamber = L"prop_teleportChamber_C";
 constexpr const wchar_t* kShared[] = {
     L"TB_event_arirToe",     // the dropped Ariral gun (toeStab, day 24)
     L"TB_event_arirAppear",  // the Ariral ship outside the signal lab (coop/world/event_show_sync)
+    L"TB_event_obelisk",     // the falling obelisk, at the signal lab's windows (coop/world/obelisk_sync)
 };
 
 std::atomic<coop::net::Session*> g_session{nullptr};

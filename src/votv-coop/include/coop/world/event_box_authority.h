@@ -4,9 +4,9 @@
 // client's puppet, a mainPlayer_C, as it sees its own player, so a client's walk-in already runs the host's box and
 // what it makes reaches every peer. A client's copy of a box can be armed too, by a replayed row or the save it joined
 // with, and its walk-in ran the client's copy as well: the dropped Ariral gun (TB_event_arirToe) then stood on that
-// client twice, the host's and its own. The Ariral ship's box (TB_event_arirAppear) raises the level's ship, which a
-// guest gets from the host (coop/world/event_show_sync). CLIENT: the overlap of each listed box is refused, so only the
-// host's box runs.
+// client twice, the host's and its own. The Ariral ship's box (TB_event_arirAppear) and the obelisk's (TB_event_obelisk)
+// bring what a guest gets from the host (coop/world/event_show_sync, obelisk_sync); a guest that joined before the host
+// walked in kept its own box armed, and a second obelisk fell for it later. CLIENT: a listed box's overlap is refused.
 //
 // The teleport chamber's box runs on every machine that sees a player walk in, and its trigger (trigger_tpChamberSpawn_C)
 // shows each player the flash, the shake and the power going down, then makes the chamber with its gravity gun. CLIENT: the
