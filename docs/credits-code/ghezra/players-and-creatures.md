@@ -208,3 +208,7 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
   guest's hand, a hold ends on both sides when a message could not be sent, and a guest who leaves with it lets it fall.
 - **A goose plush's Rufus** ([#594](https://github.com/VOTV-MP/Multivoid/pull/594)): a plush a guest broke loosed them on that guest alone. Kept: one set, the host's, each
   going for the nearest player. Added: they face where they run, and the hold makes a guest bleed.
+- **The Furfur** ([#558](https://github.com/VOTV-MP/Multivoid/pull/558), [#408](https://github.com/VOTV-MP/Multivoid/pull/408)): each player's game stood its own somewhere else. Kept: the
+  host picks one player for each Furfur, a wend skull's ten go to whoever burned it, and the natural one picks anew each
+  time it hides. Done otherwise: every player sees it, and it fades by the sight of the one it haunts, whom the host's own
+  game asks for it, so a guest sends no sighting. Added: the nightmare for that player alone, and one toilet Furfur for all.
