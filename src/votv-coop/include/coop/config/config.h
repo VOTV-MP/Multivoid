@@ -188,17 +188,17 @@ struct Announcement {
 // Game thread: one mark a row since the last take, in the order first marked; a session's begin and end clear them.
 std::vector<Announcement> TakePendingAnnouncements();
 
-// The typed layered reads: Resolve(row) is the session's value of a server-scope row while a
-// session runs (the session layer), then a value set while the game runs (the runtime layer),
-// then the environment variable, then the ini value, then the row's default, validated
-// against the row's kind and range or tokens. One vocabulary for flags (1, true, yes, on and
-// their negations, case-insensitive); a number must parse whole and land in range; an enum must
-// match a token case-insensitively, and the canonical token is returned. Anything else, an
-// empty value included, is garbage: the row default applies in memory, the boot sweep reports
-// it, nothing is written back. A set env var that fails validation shadows a valid ini value;
-// an empty env var is unset and falls through. Handles are registry-minted, so an unregistered
-// key cannot be read.
+// The typed layered reads: Resolve(row) is the session's value of a server-scope row while a session runs
+// (the session layer), then a value set while the game runs (the runtime layer), then the environment
+// variable, then the ini value, then the row's default, validated against the row's kind and range or
+// tokens. One vocabulary for flags (1, true, yes, on and their negations, case-insensitive); a number must
+// parse whole and land in range; an enum must match a token case-insensitively, and the canonical token is
+// returned. Anything else, an empty value included, is garbage: the row default applies in memory, the boot
+// sweep reports it, nothing is written back. A set env var that fails validation shadows a valid ini value;
+// an empty env var is unset and falls through. Handles are registry-minted, so an unregistered key cannot
+// be read.
 bool        ResolveFlag(const config_registry::FlagRow& row);
+unsigned long long SourceReads();
 long        ResolveInt(const config_registry::IntRow& row);
 float       ResolveFloat(const config_registry::FloatRow& row);
 std::string ResolveEnum(const config_registry::EnumRow& row);

@@ -118,7 +118,8 @@ void ClearParked(uint8_t slot) {
 void ResetPace(uint8_t slot) { g_bucket[slot] = coop::net::IntentBucket{}; }
 
 void InstallPark() {
-    g_wakeOff = coop::config::ResolveFlag(::coop::config_registry::rows::hand_record_park_red);
+    static const bool s_wakeOff = coop::config::ResolveFlag(::coop::config_registry::rows::hand_record_park_red);   // read once: Install runs per frame
+    g_wakeOff = s_wakeOff;
     // A parked record that waits on a class is woken by the index's announce; added once (a second add is a no-op).
     if (!ue_wrap::object_index::AddListener(
             ue_wrap::object_index::Listener{nullptr, nullptr, nullptr, nullptr, nullptr, &OnClassLoadedEvent, nullptr}))

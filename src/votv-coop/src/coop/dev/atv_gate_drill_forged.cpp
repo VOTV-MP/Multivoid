@@ -151,7 +151,8 @@ void RunRejoinedClient() {
 void Install(coop::net::Session* session) {
     static bool done = false;
     if (done || !session || session->role() != coop::net::Role::Client) return;
-    if (coop::config::ResolveEnum(::coop::config_registry::rows::atv_gate_drill) == "off" || !detail::IsRejoinedLife()) return;
+    static const bool s_on = coop::config::ResolveEnum(::coop::config_registry::rows::atv_gate_drill) != "off";   // read once: this runs per frame
+    if (!s_on || !detail::IsRejoinedLife()) return;
     done = true;
     coop::dev::announce_hold::Set(true);
     UE_LOGI("atv-drill: this rejoined client holds its announce until its request is sent");

@@ -499,7 +499,10 @@ void Sample() {
                       kBucketNames[i], msFr, msSec);
         line += cell;
     }
-    UE_LOGW("[perf] subsystems ms:%ls", line.c_str());
+    static unsigned long long s_lastReads = 0;
+    const unsigned long long reads = coop::config::SourceReads();
+    UE_LOGW("[perf] subsystems ms:%ls | settings read %.0f/s", line.c_str(), (reads - s_lastReads) / elapsed);
+    s_lastReads = reads;
 }
 
 }  // namespace coop::dev::perf_probe
