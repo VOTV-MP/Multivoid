@@ -66,7 +66,7 @@ struct Counts {
     uint32_t shots = 0;      // HOST: a guard's shots
     uint32_t delivered = 0;  // HOST: ... that crossed a guest's body
     uint32_t deliveredTo[coop::players::kMaxPeers] = {};  // HOST: ... the same, by the guest's slot
-    uint32_t senses = 0;     // HOST: a guard's sense answered by this lane, its hunt or not
+    uint32_t senses = 0;     // HOST: a guard's sense heard with a peer connected, its hunt or not
     uint32_t held = 0;       // HOST: the event's end put off for a guest still there
     uint32_t copies = 0;     // CLIENT: a guard's shot fired here
     uint32_t copyHits = 0;   // CLIENT: such a copy's own hit on this player, refused

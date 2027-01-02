@@ -166,6 +166,7 @@ bool Sees(void* guard, const FVector& guardAt, const FVector& at) {
     const float yaw = turn.Yaw * 0.0174532925f, dist = Dist(at, guardAt);
     const float ahead = (at.X - guardAt.X) * std::cos(yaw) + (at.Y - guardAt.Y) * std::sin(yaw);
     if (ahead <= kBehind * dist) return false;
+    if (RED::Is("hidden")) return true;  // [dev] the drill's red: no wall is asked
     return ue_wrap::trace::LineBlockedStatDyn(guard, eye, at) == 0 ||
            ue_wrap::trace::LineBlockedStatDyn(guard, eye, {at.X, at.Y, at.Z + kHeadCm}) == 0;
 }

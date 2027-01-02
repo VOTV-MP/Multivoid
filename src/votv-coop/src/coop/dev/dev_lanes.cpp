@@ -199,7 +199,7 @@
 #include "coop/dev/flood_drill.h"   // [dev] the basement flood is the host's on every peer: burst, mend, far, join
 #include "coop/dev/pyramid_drill.h"   // [dev] the walking pyramid's brain is the host's and its gather reaches the client
 #include "coop/dev/chair_drill.h"   // [dev] players on one sofa
-#include "coop/dev/hole_drill.h"   // [dev] the Hole Repair on two peers: open, join, hunt
+#include "coop/dev/hole_drill.h"   // [dev] the Hole Repair's drill
 #include "coop/dev/ride_drill.h"   // [dev] a prop a player rides or its physgun holds
 #include "coop/dev/soltomia_drill.h"   // [dev] the garage Soltomia on every machine: show, join
 #include "coop/dev/printer_drill.h"   // [dev] a 3D print is the host's job and every peer draws it: host-print, client-print, stand-in, join-mid

@@ -82,7 +82,7 @@ Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::hole_drill);
         return v == "open" ? Arm::Open : v == "join" ? Arm::Join : v == "hunt" ? Arm::Hunt : v == "walk" ? Arm::Walk
-               : v == "plain" ? Arm::Plain : Arm::Off;
+               : v == "plain" ? Arm::Plain : v == "hide" ? Arm::Hide : v == "two" ? Arm::Two : Arm::Off;
     }();
     return arm;
 }
@@ -94,9 +94,18 @@ void Go(int step) {
 bool Past(uint64_t ms) { return ::GetTickCount64() - g_stepAt > ms; }
 
 void Say(uint32_t word, uint32_t value) {
+    const bool host = g_session->role() == coop::net::Role::Host;
+    const bool two = CurrentArm() == Arm::Two;
+    // The host hears both guests in one ring, which keeps no sender.
+    if (two && !host)
+        value = (static_cast<uint32_t>(coop::players::Registry::Get().LocalPeerId()) << kSlotShift) | (value & kValueMask);
     const uint32_t token = (word << 24) | (value & 0xFFFFFFu);
-    if (g_session->role() == coop::net::Role::Host) DM::SendToSlot(*g_session, 1, DM::Tag::kHole, token);
-    else DM::Send(*g_session, DM::Tag::kHole, token);
+    if (!host) {
+        DM::Send(*g_session, DM::Tag::kHole, token);
+        return;
+    }
+    DM::SendToSlot(*g_session, 1, DM::Tag::kHole, token);
+    if (two) DM::SendToSlot(*g_session, 2, DM::Tag::kHole, token);
 }
 
 std::vector<uint32_t> Heard(uint32_t word) {
@@ -136,8 +145,9 @@ bool MoveHost(void* me, const FVector& at) {
     return coop::teleport_client::ApplyLocally({at.X, at.Y, at.Z, turn.Pitch, turn.Yaw, turn.Roll});
 }
 
-bool GuestIn(coop::net::Session& s) {
-    return s.IsSlotWorldReady(1) && coop::prop_snapshot::IsBracketClosed(1) && !coop::join_window_baseline::IsLateWindowOpen(1);
+bool GuestIn(coop::net::Session& s, int slot) {
+    return s.IsSlotWorldReady(slot) && coop::prop_snapshot::IsBracketClosed(slot) &&
+           !coop::join_window_baseline::IsLateWindowOpen(slot);
 }
 
 void Wait(const char* what) {
@@ -152,6 +162,9 @@ using namespace detail;
 
 // The arms whose Hole opens before slot 1 is in.
 bool OpensEarly() { return CurrentArm() == Arm::Join || CurrentArm() == Arm::Walk; }
+
+// Every guest the arm plays with is in: slot 1, and slot 2 in `two`.
+bool GuestsIn(coop::net::Session& s) { return GuestIn(s) && (CurrentArm() != Arm::Two || GuestIn(s, 2)); }
 
 uint32_t CountOf(const wchar_t* cls) {
     void* all[128];
@@ -264,10 +277,13 @@ void HostTick(coop::net::Session& s) {
     void* const me = coop::players::Registry::Get().Local();
     if (!me) return;
     if (const auto wrong = Heard(kNot); !wrong.empty()) {
-        if (wrong[0] == kNoWalk && !Walking())
+        const bool two = CurrentArm() == Arm::Two;  // where a guest's word carries its slot
+        const uint32_t what = two ? wrong[0] & kValueMask : wrong[0];
+        const uint32_t from = two ? wrong[0] >> kSlotShift : 1u;
+        if (what == kNoWalk && !Walking())
             return End(RV::Outcome::Invalid, "the host's walk was over by slot 1's look at its own");
-        return End(RV::Outcome::Fail, "slot 1: %s (the host's step %d)",
-                   kWhat[(std::min)(wrong[0], static_cast<uint32_t>(std::size(kWhat) - 1))], g_step);
+        return End(RV::Outcome::Fail, "slot %u: %s (the host's step %d)", from,
+                   kWhat[(std::min)(what, static_cast<uint32_t>(std::size(kWhat) - 1))], g_step);
     }
     const uint32_t held = HS::Seen().held;
     FVector at{};
@@ -276,7 +292,7 @@ void HostTick(coop::net::Session& s) {
         if (CurrentArm() == Arm::Hunt) {
             if (const char* const bad = WrongStrike()) return End(RV::Outcome::Fail, "who a shot strikes: %s", bad);
         }
-        if (!coop::host_world_settle::Settled() || (!OpensEarly() && !GuestIn(s))) return;
+        if (!coop::host_world_settle::Settled() || (!OpensEarly() && !GuestsIn(s))) return;
         if (Parts() != kUnopened) return End(RV::Outcome::Invalid, "the host's world already has %s", Told(Parts()).c_str());
         EF::HostFire(EF::FireKind::RunEvent, L"rozitalHole", L"None");
         return Go(1);
@@ -304,12 +320,12 @@ void HostTick(coop::net::Session& s) {
         return Go(CurrentArm() == Arm::Walk ? 30 : 3);
     }
     case 3:
-        if (!GuestIn(s)) return Wait("slot 1 did not come in");
+        if (!GuestsIn(s)) return Wait("a guest did not come in");
         if (Parts() != g_parts)
-            return End(RV::Outcome::Fail, "the host's Hole had %s, and has %s once slot 1 is in", Told(g_parts).c_str(),
+            return End(RV::Outcome::Fail, "the host's Hole had %s, and has %s once the guests are in", Told(g_parts).c_str(),
                    Told(Parts()).c_str());
         AskParts();
-        return Go(4);
+        return Go(CurrentArm() == Arm::Two ? kTwoStep : 4);
     case 4:
         if (Heard(kSame).empty()) return Wait("slot 1 said nothing of its parts");
         if (CurrentArm() == Arm::Join && Parts() != g_parts)
@@ -322,10 +338,10 @@ void HostTick(coop::net::Session& s) {
                 return End(RV::Outcome::Invalid, "slot 1 could not be sent into its own box");
             return Go(12);
         }
-        if (CurrentArm() == Arm::Hunt) {
+        if (CurrentArm() == Arm::Hunt || CurrentArm() == Arm::Hide) {
             if (!PlaceOf(L"holeDevice_C", at) || !coop::teleport_client::OrderToPose(s, 1, {at.X + 7000.f, at.Y, at.Z + 300.f}, {}))
                 return End(RV::Outcome::Invalid, "slot 1 could not be sent to the Hole");
-            return Go(20);
+            return Go(CurrentArm() == Arm::Hunt ? 20 : kHideStep);
         }
         if (!PlaceOf(L"igetis_C", at) || !MoveHost(me, {at.X + 300.f, at.Y, at.Z + 100.f}))
             return End(RV::Outcome::Invalid, "the host could not go to the Igetis");
@@ -407,6 +423,7 @@ void HostTick(coop::net::Session& s) {
                    sent, there, walk.position);
     }
     default:
+        if (g_step >= kArmSteps) return HostArm(s, me);
         return HuntTick();
     }
 }
@@ -466,7 +483,8 @@ void ClientTick() {
         if (::GetTickCount64() - g_steadyAt < kSteadyMs) return;
         if (now != g_parts) return Wrong(0);
         if ((g_parts & 0xFFF0u) && coop::npc_mirror_brain::RefusedRuns(L"kavotia_C") == 0) return Wrong(1);
-        UE_LOGI("[HOLE-DRILL] [C] slot 1 has %s", Told(Parts()).c_str());
+        UE_LOGI("[HOLE-DRILL] [C] slot %u has %s", static_cast<unsigned>(coop::players::Registry::Get().LocalPeerId()),
+                Told(Parts()).c_str());
         Say(kSame, now);
         return Go(0);
     }
@@ -482,9 +500,10 @@ void ClientTick() {
         if (coop::player_hit::AppliedCount() == g_hitsBefore) return Wrong(7);
         if (n.copies == 0) return Wrong(4);
         if (!g_aimed) return Wrong(5);   // not waited for: the hits kill slot 1 and the guards stop
-        UE_LOGI("[HOLE-DRILL] [C] slot 1 took a hit, %u shot(s) fired here, %u of their own hits refused", n.copies, n.copyHits);
+        UE_LOGI("[HOLE-DRILL] [C] slot %u took a hit, %u shot(s) fired here, %u of their own hits refused",
+                static_cast<unsigned>(coop::players::Registry::Get().LocalPeerId()), n.copies, n.copyHits);
         Say(kHurt);
-        return Go(99);
+        return Go(CurrentArm() == Arm::Two ? kGuestStep : 99);
     case 40: {   // the walk arm, its join settled. The walk is sent ahead of the Igetis, so a copy that stands has it or never will
         CP::PlayingMontage walk{};
         if (!First(L"igetis_C")) return;
@@ -494,6 +513,7 @@ void ClientTick() {
         return Go(99);
     }
     default:
+        if (g_step >= kArmSteps) GuestArm();
         return;
     }
 }
@@ -564,7 +584,9 @@ void Tick(coop::net::Session* session) {
         return;
     }
     if (session->role() == coop::net::Role::Host) HostTick(*session);
-    else if (coop::players::Registry::Get().LocalPeerId() == 1) ClientTick();
+    else if (const auto slot = coop::players::Registry::Get().LocalPeerId();
+             slot == 1 || (slot == 2 && CurrentArm() == Arm::Two))
+        ClientTick();
 }
 
 }  // namespace coop::dev::hole_drill
