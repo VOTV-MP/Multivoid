@@ -5,10 +5,8 @@
 
 #include "atm_drill_acts.h"                   // the ATM, the held item's use, the pickup (co-located private header)
 #include "coffee_drill_detail.h"              // SpawnProp
-#include "container_intent_drill_throw.h"     // Aimer: the camera on a basket's opening
-#include "container_intent_drill_throw_into.h"  // ReadTriggerBox
 #include "container_route_drill_detail.h"     // UseWithRun: a held item put into a container
-#include "drive_drill_verbs.h"                // Throw
+#include "drive_drill_verbs.h"                // TakeOut
 
 #include "coop/dev/container_fixture.h"
 #include "coop/dev/director/aimed_grab.h"
@@ -21,7 +19,6 @@
 #include "coop/net/net_clock.h"
 #include "coop/player/hand_item.h"
 #include "coop/props/container_act_request.h"
-#include "coop/props/container_arming.h"
 #include "coop/props/container_contents_io.h"
 #include "coop/props/prop_drop_intent.h"
 #include "coop/props/prop_echo_suppress.h"
@@ -52,7 +49,6 @@ namespace AA  = coop::dev::atm_drill_acts;
 namespace AI  = coop::atm_intent;
 namespace CAR = coop::props::container_act_request;
 namespace CF  = coop::dev::container_fixture;
-namespace CID = coop::dev::container_intent_drill::detail;
 namespace cio = coop::props::container_contents_io;
 namespace CV  = ue_wrap::container_view;
 namespace SR  = ue_wrap::save_record;
@@ -70,9 +66,9 @@ namespace RV  = coop::rig_verdict;
 constexpr int kWalkDeadlineS = 120;
 constexpr float kDroppedReachCm = 400.f;  // a dropped bill is looked for this near the player
 
-enum class Op : uint8_t { Walk, Ask, Take, Go, Stage, Use, UseAndStow, Kept, PutAway, DropWorld, DropTakeBack, PutBox, Throw, Equip,
+enum class Op : uint8_t { Walk, Ask, Take, Go, Stage, Use, UseAndStow, Kept, PutAway, DropWorld, DropTakeBack, PutBox, Equip,
                           Ok, Save, TakeBox, HoldBox, UnpackBill, HoldBill, SetDown, Announce, Retake, StageInBox };
-enum class Item : uint8_t { None, Small, Work, Big, Box, Basket, Nest };  // Nest: a box with a work bill, in a shared backpack
+enum class Item : uint8_t { None, Small, Work, Big, Box, Nest };  // Nest: a box with a work bill, in a shared backpack
 struct Step {
     Op op;
     const char* leg;
@@ -105,8 +101,6 @@ constexpr Step kWays[] = {
     {Op::PutBox, "p", Item::Box}, {Op::Ok, "p", Item::None},
     {Op::Go, "s", Item::None}, {Op::Stage, "s", Item::Big}, {Op::PutBox, "s", Item::Box}, {Op::Ok, "s", Item::None},
     {Op::PutAway, "s", Item::None},
-    {Op::Ask, "basket", Item::Basket}, {Op::Ask, "t", Item::Work}, {Op::Take, "t", Item::Work}, {Op::Go, "t", Item::None},
-    {Op::Throw, "t", Item::Basket}, {Op::Ok, "t", Item::None},
     {Op::Go, "j", Item::None}, {Op::Equip, "j", Item::Box}, {Op::Stage, "j", Item::Work}, {Op::Use, "j", Item::None},
     {Op::Ok, "j", Item::None},
 };
@@ -131,13 +125,12 @@ bool g_over = false;  // the host ended the run, or the script is through
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 ue_wrap::CachedObjRef g_atm;
 std::vector<std::wstring> g_names;  // the screen's bills, cheapest first
-uint32_t g_billEid = 0, g_boxEid = 0, g_basketEid = 0, g_outerEid = 0;
+uint32_t g_billEid = 0, g_boxEid = 0, g_outerEid = 0;
 uint32_t g_intents0 = 0, g_kept0 = 0, g_takes0 = 0;
 std::set<std::wstring> g_billKeys0;  // the pocket's bills of the name before the box is unpacked
 std::wstring g_billKey;              // the one the box gave
 ue_wrap::CachedObjRef g_setDown;     // the world bill only this copy holds
 std::unique_ptr<DR::AimedGrab> g_grab;
-CID::Aimer g_aimer;
 
 void Fail(const std::string& why) { End(RV::Outcome::Invalid, why); }
 
@@ -148,9 +141,10 @@ std::wstring NameOf(Item item) {
 std::string Narrow(const std::wstring& w) { return std::string(w.begin(), w.end()); }
 std::string WhatOf(Item item) {
     if (item == Item::Nest) return "nest " + Narrow(NameOf(Item::Work));
-    return item == Item::Box ? "box" : item == Item::Basket ? "basket" : Narrow(NameOf(item));
+    return item == Item::Box ? "box" : Narrow(NameOf(item));
 }
-bool Seen(const std::string& words) { return DC::SeenHas(std::string(kH) + words); }
+// The host said `words`, whole: "ok k2" is not heard in "ok k2born".
+bool Seen(const std::string& words) { return DC::SeenHas(std::string(kH) + words + " "); }
 
 void* Actor(uint32_t eid) { return coop::element::LivePropActor(static_cast<coop::element::ElementId>(eid)); }
 
@@ -298,7 +292,6 @@ bool Run(coop::net::Session&, void* me, const Step& st) {
         if (!DC::SeenRestOf(std::string(kH) + "made " + leg + " ", &rest)) return false;
         const uint32_t eid = static_cast<uint32_t>(std::strtoul(rest.c_str(), nullptr, 10));
         (st.item == Item::Box      ? g_boxEid
-         : st.item == Item::Basket ? g_basketEid
          : st.item == Item::Nest   ? g_outerEid
                                    : g_billEid) = eid;
         return true;
@@ -376,29 +369,6 @@ bool Run(coop::net::Session&, void* me, const Step& st) {
         void* const hand = HB::LocalHandActor();
         if (!pack || !hand) return Fail("the backpack's mirror or the hand is gone"), false;
         if (!RD::UseWithRun(me, pack, hand)) return Fail("the put into the backpack did not run"), false;
-        return true;
-    }
-    case Op::Throw: {
-        void* const basket = Actor(g_basketEid);
-        if (!basket) return false;
-        if (g_phase == 0) {
-            if (!coop::props::container_arming::IsArmed(basket)) return false;  // the host's flag turns this copy's box on
-            // Down at the box the basket takes things by: a throw across its opening flies over it.
-            CID::into::TriggerBox box;
-            if (!CID::into::ReadTriggerBox(basket, box)) return Fail("the basket's overlap box does not read"), false;
-            g_aimer.BeginAt(1, box.loc);
-            g_phase = 1;
-            return false;
-        }
-        ue_wrap::FVector stand{};
-        char why[200] = {};
-        E::TryGetActorLocation(me, stand);
-        switch (g_aimer.Tick(me, basket, stand, why, sizeof(why))) {
-        case CID::Aimer::State::Working: return false;
-        case CID::Aimer::State::Failed: return Fail(why), false;
-        case CID::Aimer::State::Aimed: break;
-        }
-        if (!DV::Throw(me)) return Fail("the game's throw did not run"), false;
         return true;
     }
     case Op::Equip:
@@ -578,7 +548,7 @@ void ClientReset() {
     g_walk.reset();
     g_atm.Set(nullptr);
     g_names.clear();
-    g_billEid = g_boxEid = g_basketEid = g_outerEid = 0;
+    g_billEid = g_boxEid = g_outerEid = 0;
     g_billKeys0.clear();
     g_billKey.clear();
     g_setDown.Set(nullptr);

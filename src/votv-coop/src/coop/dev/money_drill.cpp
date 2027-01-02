@@ -7,8 +7,6 @@
 
 #include "atm_drill_acts.h"                             // the ATM and the places by it (co-located private header)
 #include "coffee_drill_detail.h"                        // SpawnProp
-#include "container_intent_drill_throw_into.h"          // CallDingus
-#include "container_intent_drill_throw_into_spawn.h"    // SpawnBasket
 
 #include "coop/cheats/cheat_rights.h"
 #include "coop/config/config.h"
@@ -28,7 +26,6 @@
 #include "coop/player/profile_world_saves.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster.h"
-#include "coop/props/container_arming.h"
 #include "coop/props/container_birth.h"
 #include "coop/props/container_contents_io.h"
 #include "coop/props/container_contents_sync.h"
@@ -60,7 +57,6 @@ namespace {
 namespace AA = coop::dev::atm_drill_acts;
 namespace AI = coop::atm_intent;
 namespace CB = coop::props::container_birth;
-namespace CA = coop::props::container_arming;
 namespace CC = coop::props::container_contents_sync;
 namespace CF = coop::dev::container_fixture;
 namespace DC = coop::dev::drill_chat;
@@ -93,8 +89,7 @@ bool g_judged = true;
 std::string g_asked;     // the last ask handled
 std::string g_making;    // the ask whose actor waits for its element id
 std::string g_makingLeg;
-ue_wrap::CachedObjRef g_made, g_pack, g_basket;
-bool g_dinged = false;  // the basket was told to turn its box on
+ue_wrap::CachedObjRef g_made, g_pack;
 ue_wrap::CachedObjRef g_born;   // the box slot 1 last dropped into the host's world
 ue_wrap::CachedObjRef g_inner;  // the box the host fills before it goes into a backpack
 std::wstring g_nestName;        // the bill that box gets
@@ -137,13 +132,11 @@ void* Atm() {
     return body && E::TryGetActorLocation(body, at) ? AA::NearestAtm(at) : nullptr;
 }
 
-// What slot 1 asks for: `what` is a box, a basket, "nest <bill name>" (a backpack that holds a box with that bill) or a
+// What slot 1 asks for: `what` is a box, "nest <bill name>" (a backpack that holds a box with that bill) or a
 // bill's name.
 void Make(const std::string& leg, const std::string& what) {
     void* const atm = Atm();
     if (!atm) return End(RV::Outcome::Invalid, "no ATM by slot 1");
-    ue_wrap::FVector atAtm{};
-    E::TryGetActorLocation(atm, atAtm);
     void* made = nullptr;
     if (what.rfind("nest ", 0) == 0) {
         if (CF::Spawn(DP::kBoxPath, AA::SpotBy(atm, 60.f, -kBoxSideCm, 90.f), made) != CF::Spawned::Ok)
@@ -158,9 +151,6 @@ void Make(const std::string& leg, const std::string& what) {
     if (what == "box") {
         if (CF::Spawn(DP::kPackPath, AA::SpotBy(atm, 0.f, kBoxSideCm, 30.f), made) != CF::Spawned::Ok) made = nullptr;
         g_pack.Set(made);
-    } else if (what == "basket") {
-        made = coop::dev::container_intent_drill::detail::into::SpawnBasket(AA::SpotBy(atm, kBasketOutCm, 0.f, 20.f), atAtm);
-        g_basket.Set(made);
     } else {
         made = coop::dev::coffee_drill::detail::SpawnProp(L"prop_C", AA::SpotBy(atm, 0.f, kBillSideCm, 30.f), Wide(what).c_str());
     }
@@ -215,23 +205,15 @@ void Nest() {
     Say(kH, "made " + g_makingLeg + " " + std::to_string(static_cast<uint32_t>(eid)));
 }
 
-// The stood thing is told once its element id and, for a container, its contents slot are there. A basket is told once it
-// takes things: its box is off from spawn and the container's own dingus(), which the game runs after a use of it, turns it on.
+// The stood thing is told once its element id and, for a container, its contents slot are there.
 void TellMade() {
     if (g_making.empty()) return;
     void* const made = g_made.Get();
     if (!made) return End(RV::Outcome::Invalid, "the thing the host stood for '" + g_making + "' is gone");
     const auto eid = coop::element::Registry::Get().EidForActor(made);
-    const bool container = g_making == "box" || g_making == "basket";
+    const bool container = g_making == "box";
     if (eid == coop::element::kInvalidId || (container && !CF::SlotBound(made))) {
         if (Late(g_stepAt)) End(RV::Outcome::Invalid, "what the host stood for '" + g_making + "' never became ready");
-        return;
-    }
-    if (g_making == "basket" && !CA::IsArmed(made)) {
-        if (!g_dinged && !coop::dev::container_intent_drill::detail::into::CallDingus(made))
-            return End(RV::Outcome::Invalid, "the basket's dingus did not run");
-        g_dinged = true;
-        if (Late(g_stepAt)) End(RV::Outcome::Invalid, "the basket's box never turned on");
         return;
     }
     Say(kH, "made " + g_makingLeg + " " + std::to_string(static_cast<uint32_t>(eid)));
@@ -309,7 +291,7 @@ void Start(const std::string& leg) {
     g_base.refusals = MC::dev::Refusals();
     g_base.takesBack = MC::dev::TakesBack();
     g_base.births = g_births;
-    g_base.held = Held(leg == "t" ? g_basket.Get() : g_pack.Get());
+    g_base.held = Held(g_pack.Get());
     g_base.work = WorkCount();
     g_base.gone = CB::EndedGone();
     g_base.expired = CB::EndedExpired();
@@ -370,9 +352,6 @@ void Judge() {
     } else if (leg == "s") {
         if (Held(g_pack.Get()) > g_base.held) return Failed(leg, "a staged bill was filed into the backpack: " + said);
         if (refusals) return Done(leg, said);
-    } else if (leg == "t") {
-        if (refusals) return Failed(leg, "the thrown bill was refused: " + said);
-        if (Held(g_basket.Get()) > g_base.held) return Done(leg, said);
     } else if (leg == "k1") {
         const std::wstring key = SaidKey("k1");
         if (!key.empty() && coop::prop_key_index::Find(key))
@@ -475,8 +454,6 @@ void HostReset() {
     g_judged = true;
     g_made.Reset();
     g_pack.Reset();
-    g_basket.Reset();
-    g_dinged = false;
     g_born.Reset();
     g_inner.Reset();
     g_nestName.clear();

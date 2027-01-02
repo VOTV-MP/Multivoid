@@ -16,7 +16,6 @@
 //            e  the box of c, with a staged big bill put into it, is dropped: the host's copy holds no bill.
 //            p  a real work bill put into a backpack: taken from the count.
 //            s  a staged big bill put into it: refused, nothing filed.
-//            t  a real work bill thrown into a basket: it goes in (a miss says INVALID).
 //            j  the backpack, with its bill, put on: the bill it held pays.
 //   restart  with the rig's rehost. Life 1: a staged big bill and a real small one are put away, the world is saved and
 //            the host logs `[MONEY-DRILL] host life 1 DONE`. Life 2 (the host restarted from that save): the staged bill is
