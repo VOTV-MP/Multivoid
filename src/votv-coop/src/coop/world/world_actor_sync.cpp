@@ -8,6 +8,7 @@
 // that surfaces is curated into the allowlist.
 
 #include "coop/world/world_actor_sync.h"
+#include "coop/creatures/wasp_hunt.h"  // whom a swarm flies at, and how long it lives
 #include "coop/world/ufo_sync.h"
 
 #include "world_actor_detail.h"  // co-located private header (src tree, not include/)
@@ -177,6 +178,14 @@ void FillBirthBlob(coop::net::WorldActorSpawnPayload& p, void* cls, void* actor)
         } else {
             UE_LOGW("world-actor: greenfire_C eid=%u is sent without its count", p.elementId);
         }
+        return;
+    }
+    if (actor && R::NameEquals(R::NameOf(cls), coop::wasp_hunt::kSwarmClass)) {   // a wasp swarm: the seconds it lives
+        static_assert(coop::wasp_hunt::kBirthBytes <= sizeof(p.birth), "a swarm's life must fit the blob");
+        if (coop::wasp_hunt::ReadBirth(actor, p.birth))
+            p.birthLen = coop::wasp_hunt::kBirthBytes;
+        else
+            UE_LOGW("world-actor: waspSwarm_C eid=%u is sent without its life", p.elementId);
         return;
     }
     if (!actor || !coop::coingun_sync::IsCoinClass(cls)) return;
@@ -541,6 +550,7 @@ unsigned int HostEnroll(void* actor) {
         std::lock_guard<std::mutex> lk(g_actorToWaIdMutex);
         g_actorToWaId[actor] = eid;
     }
+    if (clsW == coop::wasp_hunt::kSwarmClass) coop::wasp_hunt::OnSwarmBorn(actor);
     coop::net::WorldActorSpawnPayload p{};
     p.elementId = static_cast<uint32_t>(eid);
     p.className.len = 0;

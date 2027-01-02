@@ -5,7 +5,7 @@
 // serves records it here with the seams it reads through: kerfus_follow, kerfur_command, walker_target (a walking
 // mannequin), murderfur_hunt, rufus_hunt, and of coop/world storm_target (the outside church's lightning roll),
 // madness_sync, argy_spawner, event_show_sync (the radar blip, the jumping alien), cave_rock_sync, easter_sync (the angry bunny),
-// flesh_rain_sync, flyover_sync and spooker_sync.
+// flesh_rain_sync, flyover_sync and spooker_sync, and wasp_hunt (a wasp nest's loop and a swarm).
 // Those reads answer that player's puppet: GetPlayerCharacter(0), GetPlayerPawn(0), GetPlayerCameraManager(0) and
 // lib.getMainPlayer(), told at the script-body gate (of an Omega only the disc insert's, by the variable it writes);
 // the natives by post-hooks whose source is the calling actor. Each seam is armed only while a record needs it, and an

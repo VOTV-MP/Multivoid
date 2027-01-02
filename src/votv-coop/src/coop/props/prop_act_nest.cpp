@@ -10,6 +10,7 @@
 // host's, on the world-actor lane. A client's own hit wakes nothing until the host's authority over a client's hit is built.
 // Prior art for the shape: MTA's element data, set on the server and broadcast on change (CGame.cpp:2768).
 
+#include "coop/creatures/wasp_hunt.h"
 #include "coop/element/element.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -202,7 +203,11 @@ sg::Verdict PreNestGraph(const sg::Call& c) {
     if (!c.object || RU::ClientWritersOn()) return sg::Verdict::Run;
     const int32_t entry = g_graphEntry.Of(c);
     if (entry != kLoopEntry && entry != kBeginEntry) return sg::Verdict::Run;
-    if (!PeerCopy(c.object)) return sg::Verdict::Run;
+    if (!PeerCopy(c.object)) {
+        N::Session* const s = RQ::internal::LinkedSession();   // HOST: the loop looks for a player, the nearest to the nest
+        if (entry == kLoopEntry && s && s->role() == N::Role::Host) coop::wasp_hunt::OnNestLooks(c.object);
+        return sg::Verdict::Run;
+    }
     if (entry == kBeginEntry) {
         bool on = false;
         void* const cloud = ComponentOf(c.object, s_cloud);
