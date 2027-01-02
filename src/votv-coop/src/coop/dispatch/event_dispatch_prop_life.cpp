@@ -11,6 +11,8 @@
 #include "coop/dev/end_drill.h"        // the two destroys' arrivals (the end drill's count)
 #include "coop/dev/pile_take_drill.h"  // NoteWireSpawn (the pile take drill's count of pieces)
 #include "coop/element/quiescence_drain.h"  // the pending position corrections
+#include "coop/items/money_counts.h"      // a money item a guest takes back is counted again
+#include "coop/net/wire_key_util.h"
 #include "coop/props/placed_end_wait.h"  // a spawn of a prop this client took back
 #include "coop/props/prop_element_tracker.h"  // SessionIsHost
 #include "coop/props/remote_prop.h"
@@ -176,17 +178,22 @@ bool HandlePropLifeEvent(net::Session& session, const net::Session::ReliableMess
         // A spawn waiting for the snapshot bracket's end is dropped by its own eid, or by its key for a key-only destroy.
         coop::props::bracket_position_wait::OnDestroy(p.elementId, p.key);
         if (coop::props::placed_end_wait::OnElementEnded(p.elementId)) break;   // a client's; nothing waits on the host
-        const coop::element::ElementId ended = remote_prop::OnDestroy(p, localPlayer, msg.senderPeerSlot);
         // A client that places a prop and takes it back (a pocket, a reel into its slot) before the host's spawn of it is there
-        // names no element. It gets the answer, which its wait judges that spawn by (coop/props/placed_end_wait). The others
-        // get the end by its element, behind the spawn on the same lane, since the relayed destroy may have overtaken it.
-        if (session.role() == net::Role::Host && msg.senderPeerSlot > 0 && p.elementId == 0 && p.key.len != 0) {
+        // names no element. A money item taken back so is counted again, its name read before the destroy ends it.
+        const bool tookBack = session.role() == net::Role::Host && msg.senderPeerSlot > 0 && p.elementId == 0 && p.key.len != 0;
+        const std::wstring takenName =
+            tookBack ? coop::money_counts::NameUnderKey(coop::net::StringFromWireKey(p.key)) : std::wstring();
+        const coop::element::ElementId ended = remote_prop::OnDestroy(p, localPlayer, msg.senderPeerSlot);
+        // It gets the answer, which its wait judges that spawn by (coop/props/placed_end_wait). The others get the end by its
+        // element, behind the spawn on the same lane, since the relayed destroy may have overtaken it.
+        if (tookBack) {
             net::PropDestroyPayload answer{};
             answer.key = p.key;
             answer.elementId = ended == coop::element::kInvalidId ? 0u : ended;
             answer.flags = net::propdestroy_flags::kAnswersKeyOnly;
             session.SendReliableToSlot(msg.senderPeerSlot, net::ReliableKind::PropDestroy, &answer, sizeof(answer));
             if (answer.elementId != 0) {
+                coop::money_counts::Add(static_cast<uint8_t>(msg.senderPeerSlot), takenName, "a placed item taken back");
                 net::PropDestroyPayload gone{};
                 gone.elementId = answer.elementId;
                 session.SendReliable(net::ReliableKind::PropDestroy, &gone, sizeof(gone), msg.senderPeerSlot);

@@ -28,6 +28,7 @@ set(VOTVCOOP_ITEMS_SOURCES
     src/coop/items/item_contents_seams.cpp
     src/coop/items/money_counts.cpp
     src/coop/items/money_counts_table.cpp
+    src/coop/items/money_counts_seams.cpp
     src/coop/items/money_counts_selftest.cpp
     src/coop/items/inventory_wire.cpp
     src/coop/items/inventory_wire_selftest.cpp

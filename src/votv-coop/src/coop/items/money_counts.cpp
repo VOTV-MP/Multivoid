@@ -1,7 +1,9 @@
-// coop/items/money_counts.cpp -- see coop/items/money_counts.h. The table itself is money_counts_table.{h,cpp}.
+// coop/items/money_counts.cpp -- see coop/items/money_counts.h. The table itself is money_counts_table.{h,cpp}; what comes in
+// from the host's world is money_counts_seams.cpp.
 
 #include "coop/items/money_counts.h"
 
+#include "money_counts_seams.h"
 #include "money_counts_table.h"
 
 #include "coop/cheats/cheat_rights.h"
@@ -164,6 +166,7 @@ void Install(N::Session* session) {
     if (g_registered) return;
     g_registered = true;
     PS::SubscribeWorldChanged(&OnWorldChanged);
+    detail::InstallSeams();
 }
 
 void OnPeerLeft(uint8_t slot) {

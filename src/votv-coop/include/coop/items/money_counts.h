@@ -36,6 +36,10 @@ bool IsMoneyName(const std::wstring& name);
 void Add(uint8_t slot, const std::wstring& name, const char* way);
 // Every money item `record` is and carries.
 void AddRecord(uint8_t slot, const ue_wrap::save_record::SaveRecord& record, const char* way);
+// A committed take from a container: the host's record of the item, what lies inside it read from the host's own slots.
+void AddFromContainerTake(uint8_t slot, const ue_wrap::save_record::SaveRecord& record);
+// The item name of the live prop `key` names in the host's world, "" for none: read before a guest's key-only destroy ends it.
+std::wstring NameUnderKey(const std::wstring& key);
 
 // ---- what goes out ----
 

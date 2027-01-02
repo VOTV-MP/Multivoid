@@ -7,6 +7,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
 #include "coop/items/item_contents.h"
+#include "coop/items/money_counts.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/intent_queue.h"
 #include "coop/net/net_clock.h"
@@ -673,6 +674,7 @@ void OnCommitChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
     } else {
         // The escrowed record is the host's own and is now the taker's: a counted item in it starts the taker's count.
         coop::item_contents::SeedFromContainerTake(closed->slot, closed->record);
+        coop::money_counts::AddFromContainerTake(closed->slot, closed->record);
         ArmAfterTake(*closed);
     }
     Freed(freed);

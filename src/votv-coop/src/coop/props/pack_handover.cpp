@@ -7,6 +7,7 @@
 #include "coop/element/registry.h"
 #include "coop/items/inventory_wire.h"
 #include "coop/items/item_contents.h"
+#include "coop/items/money_counts.h"
 #include "coop/items/player_inventory_sync.h"
 #include "coop/items/player_profile.h"
 #include "coop/items/player_profile_stream.h"
@@ -246,6 +247,7 @@ ContainerActReason HandOver(uint8_t slot, uint32_t eid, uint32_t& serial, const 
         why = "the store did not take the profile";
         return ContainerActReason::NotNow;
     }
+    coop::money_counts::AddRecord(slot, pack, "a backpack handed over");
     PP::Profile news;
     news.items.inventory.push_back(std::move(pack));
     serial = PST::SendNews(slot, eid, IW::Serialize(news));
